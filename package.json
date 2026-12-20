@@ -1,0 +1,26 @@
+{
+  "name": "wizards-chess",
+  "version": "1.0.0",
+  "description": "Wizards Chess — local and Stockfish chess in Three.js",
+  "main": "app.js",
+  "scripts": {
+    "test": "node test.mjs",
+    "build": "esbuild app.js --bundle --minify --outfile=dist/game.js",
+    "dev": "python3 -m http.server 8080 --bind 127.0.0.1 --directory dist"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "UNLICENSED",
+  "type": "module",
+  "dependencies": {
+    "@fontsource/cinzel": "^5.3.1",
+    "@fontsource/eb-garamond": "^5.3.1",
+    "chess.js": "^1.4.0",
+    "esbuild": "^0.28.2",
+    "stockfish": "^17.1.0",
+    "three": "^0.180.0"
+  },
+  "devDependencies": {
+    "prettier": "^3.10.3"
+  }
+}

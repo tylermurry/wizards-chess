@@ -1,0 +1,6 @@
+Wizards Chess
+Original generated title and chamber illustrations. Original procedural sculptures, board, animation and synthesized audio.
+Third-party licenses for Three.js, chess.js, Cinzel and EB Garamond are in licenses.txt.
+Stockfish.js 17.1 lite single (npm stockfish@17.1.0) by Nathan Rugg and contributors, based on Stockfish by Tord Romstad, Marco Costalba, Joona Kiiski, Gary Linscott and contributors.
+GPLv3 license in Stockfish.txt. Upstream source and build instructions https://github.com/nmrugg/stockfish.js
+Original package https://registry.npmjs.org/stockfish/-/stockfish-17.1.0.tgz

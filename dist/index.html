@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width,initial-scale=1,viewport-fit=cover"
+    />
+    <title>Wizards Chess</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <svg style="display: none" xmlns="http://www.w3.org/2000/svg">
+      <symbol id="horse" viewBox="0 0 32 32">
+        <path
+          d="M6 28h21M8 25c2-8 10-7 10-14l-3 4-7 3-3-4 6-9 1-4 5 3c10 1 11 12 8 21Z"
+        />
+        <path d="M18 5q6 4 4 14m-10-9 1-1" />
+      </symbol>
+      <symbol id="duo" viewBox="0 0 32 32">
+        <circle cx="12" cy="10" r="5" />
+        <path d="M2 26q0-9 10-9t10 9Zm18-21a5 5 0 0 1 0 10m3 3q7 1 7 8h-4" />
+      </symbol>
+      <symbol id="gear" viewBox="0 0 32 32">
+        <circle cx="16" cy="16" r="5" />
+        <path
+          d="M13 3h6l1 4 3 1 4-1 3 5-3 3v3l3 3-3 5-4-1-3 1-1 4h-6l-1-4-3-1-4 1-3-5 3-3v-3l-3-3 3-5 4 1 3-1Z"
+        />
+      </symbol>
+      <symbol id="book" viewBox="0 0 32 32">
+        <path d="M16 8Q10 4 2 6v20q8-2 14 2 6-4 14-2V6Q22 4 16 8v20" />
+      </symbol>
+      <symbol id="volume" viewBox="0 0 32 32">
+        <path d="M4 12h5l8-7v22l-8-7H4zM22 11q4 5 0 10m4-15q8 10 0 20" />
+      </symbol>
+      <symbol id="silent" viewBox="0 0 32 32">
+        <path d="M4 12h5l8-7v22l-8-7H4zM22 12l8 8m0-8-8 8" />
+      </symbol>
+      <symbol id="expand" viewBox="0 0 32 32">
+        <path d="M4 12V4h8m8 0h8v8m0 8v8h-8m-8 0H4v-8" />
+      </symbol>
+    </svg>
+    <div id="world" hidden></div>
+    <main id="home">
+      <section>
+        <div class="flourish">
+          <svg viewBox="0 0 88 54">
+            <path
+              d="M17 37 8 12l18 14 5-15 6 13 7-20 7 20 6-13 5 15 18-14-9 25Q44 30 17 37Zm1 5q26-6 52 0m-51 5q25-5 50 0"
+            />
+            <path fill="currentColor" d="m44 23 4 5-4 5-4-5Z" />
+            <circle cx="8" cy="10" r="2" />
+            <circle cx="80" cy="10" r="2" />
+            <circle cx="44" cy="3" r="2" />
+          </svg>
+        </div>
+        <h1>Wizards<span>Chess</span></h1>
+        <div class="flourish rule"><i></i></div>
+        <button class="cta gold" id="cpu">
+          <svg><use href="#horse" /></svg>Play Computer
+        </button>
+        <button class="cta" id="local">
+          <svg><use href="#duo" /></svg>Two Players
+        </button>
+        <button id="resume" hidden>Resume Match</button
+        ><button id="help">
+          <svg><use href="#book" /></svg>How to Play
+        </button>
+      </section>
+    </main>
+    <div id="motes"></div>
+    <header>
+      <button id="menu" hidden aria-label="Game menu">☰</button>
+      <div id="status" hidden role="status"></div>
+      <nav>
+        <button id="sound" aria-label="Mute sound">
+          <svg><use href="#volume" /></svg></button
+        ><button id="settings" aria-label="Settings">
+          <svg><use href="#gear" /></svg></button
+        ><button id="full" aria-label="Fullscreen">
+          <svg><use href="#expand" /></svg>
+        </button>
+      </nav>
+    </header>
+    <div id="feedback" role="status"></div>
+    <dialog id="panel"></dialog>
+    <script src="game.js" defer></script>
+  </body>
+</html>

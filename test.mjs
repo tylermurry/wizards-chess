@@ -1,0 +1,132 @@
+import { Chess } from "chess.js";
+import { strict as assert } from "node:assert";
+import { readFileSync } from "node:fs";
+import { build } from "esbuild";
+import { fights } from "./duels.js";
+// Exercise the real transforms, timing, mesh generation and disposal without GPU.
+let source = readFileSync("stage.js", "utf8").replace(
+  "new T.WebGLRenderer",
+  "new globalThis.Mock",
+);
+let out = await build({
+  stdin: { contents: source, resolveDir: process.cwd() },
+  bundle: true,
+  write: false,
+  format: "esm",
+});
+let { stage } = await import(
+  "data:text/javascript;base64," +
+    Buffer.from(out.outputFiles[0].contents).toString("base64")
+);
+let now = 0,
+  frames = 0;
+Object.assign(globalThis, {
+  innerWidth: 1280,
+  innerHeight: 800,
+  devicePixelRatio: 1,
+  window: { addEventListener() {} },
+  document: {
+    hidden: false,
+    createElement: () => ({
+      getContext: () => ({
+        createImageData: () => ({ data: new Uint8ClampedArray(512 ** 2 * 4) }),
+        putImageData() {},
+        createRadialGradient: () => ({ addColorStop() {} }),
+        fillRect() {},
+      }),
+    }),
+  },
+  performance: { now: () => now },
+  location: { hostname: "test" },
+  requestAnimationFrame: (f) => queueMicrotask(() => f((now += 50))),
+  Mock: class {
+    domElement = { setAttribute() {}, addEventListener() {} };
+    shadowMap = {};
+    getContext() {
+      return { getExtension: () => null };
+    }
+    setPixelRatio() {}
+    setSize() {}
+    render(scene, camera) {
+      frames++;
+      assert(camera.position.toArray().every(Number.isFinite));
+      assert(camera.quaternion.toArray().every(Number.isFinite));
+    }
+  },
+});
+const v = stage({ append() {} }, { quality: "Low" }, () => {});
+assert.equal(Object.keys(fights).length, 30);
+assert.equal(new Set(Object.values(fights).map(String)).size, 30);
+for (let [pair] of Object.entries(fights))
+  for (let color of ["w", "b"])
+    for (let [from, to] of [
+      ["c3", "d4"],
+      ["b7", "a8"],
+      ["d4", "e5"],
+    ]) {
+      let board =
+        from === "d4" ? new Chess().board().flat().filter(Boolean) : [];
+      board.push(
+        { type: pair[0], color, square: from },
+        { type: pair[1], color: color === "w" ? "b" : "w", square: to },
+      );
+      v.sync(board, color === "b");
+      let t = now;
+      await v.move({ from, to, piece: pair[0], captured: pair[1], flags: "c" });
+      assert(now - t >= 3000 && now - t <= 6000);
+      assert.equal(v.rubble.children.length, 0);
+      assert(!v.units()[to].visible);
+      assert(
+        v.units()[from].position.distanceTo(v.units()[to].position) < 0.001,
+      );
+      assert.equal(v.cam.fov, 27);
+    }
+const g = new Chess();
+async function play(san) {
+  v.sync(g.board(), false);
+  let m = g.move(san);
+  await v.move(m);
+  v.sync(g.board(), false);
+  assert.equal(v.units()[m.to].typeId, g.get(m.to).type);
+  return m;
+}
+for (let m of ["e4", "a6", "e5", "d5", "exd6"]) await play(m);
+assert(!v.units().d5);
+g.load("r3k2r/8/8/8/8/8/8/R3K2R w KQkq - 0 1");
+await play("O-O");
+await play("O-O-O");
+assert(v.units().f1 && v.units().d8);
+for (let p of "qrbn") {
+  g.load("1r5k/P7/8/8/8/8/8/7K w - - 0 1");
+  await play({ from: "a7", to: "b8", promotion: p });
+  assert.equal(v.units().b8.typeId, p);
+}
+g.load("4r2k/8/8/8/8/8/4R3/4K3 w - - 0 1");
+assert.throws(() => g.move("Ra2"));
+g.load("4kr2/8/8/8/8/8/8/4K2R w K - 0 1");
+assert.throws(() => g.move("O-O"));
+g.load("7k/5Q2/6K1/8/8/8/8/8 b - - 0 1");
+assert(g.isStalemate());
+g.load("7k/8/6K1/8/8/8/8/8 b - - 0 1");
+assert(g.isInsufficientMaterial());
+g.load("7k/8/6K1/8/8/8/8/R7 b - - 100 55");
+assert(g.isDrawByFiftyMoves());
+g.reset();
+for (let m of "Nf3 Nf6 Ng1 Ng8 Nf3 Nf6 Ng1 Ng8".split(" ")) g.move(m);
+assert(g.isThreefoldRepetition());
+g.reset();
+for (let m of ["f3", "e5", "g4", "Qh4#"]) await play(m);
+assert(g.isCheckmate());
+await v.defeat("w");
+assert(!v.units().e1.visible);
+assert(v.units().e8.visible);
+g.reset();
+v.sync(g.board(), false);
+assert.equal(Object.keys(v.units()).length, 32);
+await v.flip();
+assert(v.cam.position.z < 0);
+console.log(
+  "180 staged duels, rules, special moves, surrender, reset and rotation passed.",
+  frames,
+  "simulated frames",
+);

@@ -1,0 +1,42 @@
+# Wizards Chess
+
+Single-page Three.js chess for local play and Stockfish. Requires WebGL 2 and a modern browser. All assets are same-origin. There is no account service or server-side match storage.
+
+## Run and publish
+
+Use Node 22+, npm and Python 3. From this repository run `npm ci`, `npm test`, `npm run build`, then `npm run dev`. Open http://127.0.0.1:8080/ . The development server uses the built bundle, so rebuild after edits. Static deployment serves dist/ as the root with .wasm as application/wasm. The Sites project is bound through .openai/hosting.json. Rebuild and publish the committed site through Sites. The tracked dist folder includes the hand-written HTML, CSS, local artwork, licenses, fonts, worker JS and WASM. Do not clear it during a build.
+
+## Controls and rules
+
+Tap a piece and its destination or type e2e4. Select the same piece or press Escape to clear. Input locks through animation and engine work. Keyboard activation of buttons uses Enter or Space. Local rotation happens after a turn. Auto quality reduces resolution and shadow detail on small screens or after slow frames. High favors detail. Settings and one completed-turn snapshot are kept in localStorage when available. Resume replays the saved history. Starting another match replaces it.
+
+chess.js 1.4 is authoritative for turn, check, mate, stalemate, legal moves, promotion, en passant and castling. Threefold repetition and the 50-move threshold automatically end play instead of awaiting a claim. This preempts fivefold and 75-move thresholds. Insufficient material follows the library. It does not detect all theoretical dead positions such as locked pawn constructions. No independent combat outcome changes chess.
+
+## Architecture and assets
+
+- app.js owns the DOM, state machine, chess event sequencing and single-threaded Stockfish Worker lifecycle. Engine uses UCI_LimitStrength and approximate Elo 1320–3190 with a 600 ms search budget.
+- stage.js builds the physically shaded checkerboard, procedural veining and bump maps, lights, perspective camera, picking, movement and surrender. The chamber is an illustrated backdrop. It has no walkable geometry.
+- army.js generates all six original rigid-jointed sculptures with merged armor, weapons, plinths and mounts. No external models. duels.js holds the ordered scripts. fracture.js groups triangles from a posed unit, preserving surface detail, with simplified solid interiors and ballistic debris.
+- audio.js generates music, adaptive layers, effects and reverb with Web Audio. No audio samples. dist/king.webp and hall.webp are original generated artwork produced for this game. The title portrait is separate from the real-time king.
+- Three.js 0.180 (MIT), chess.js 1.4 (BSD-2-Clause), Cinzel and EB Garamond via Fontsource (OFL). See dist/licenses.txt. Stockfish.js 17.1 lite single worker and WASM distributed unmodified from npm stockfish 17.1.0 (GPLv3). See dist/Stockfish.txt and dist/credits.txt.
+
+## Preview captures
+
+Open http://127.0.0.1:8080/#gallery on a fresh load. Choose attacker color and Center, Corner or Crowded, then a pair. The first letter attacks. P pawn, N knight, B bishop, R rook, Q queen, K king. Staging bypasses chess legality for inspection. The gallery only runs on localhost and 127.0.0.1. The following matrix lists opening / response / finish / camera variant.
+
+|Attacker|Pawn|Knight|Bishop|Rook|Queen|
+|---|---|---|---|---|---|
+|P|jab / block / cut / 1|duck / rear / jab / 2|cut / parry / jab / 3|jab / wall / low / 4|low / riposte / jab / 5|
+|N|sweep / block / down / 2|jab / rear / sweep / 4|down / slip / cut / 1|ride / wall / down / 5|sweep / parry / jab / 3|
+|B|jab / slip / down / 4|sweep / rear / low / 5|cut / parry / sweep / 2|duck / counter / jab / 3|down / riposte / cut / 1|
+|R|down / block / sweep / 5|brace / rear / down / 3|sweep / slip / down / 4|down / wall / cut / 1|low / riposte / sweep / 2|
+|Q|cut / block / jab / 3|low / rear / cut / 1|jab / parry / low / 5|slip / counter / down / 2|sweep / riposte / cut / 4|
+|K|brace / block / cut / 4|down / rear / jab / 1|cut / parry / down / 5|jab / wall / sweep / 3|brace / riposte / low / 2|
+
+## QA and remaining work
+
+npm test substitutes a headless renderer and a fixed 50 ms simulation tick. 180 timelines passed across 30 pairs, two colors and three setups. Checks include finite camera transforms, elapsed duration, hidden defender, attacker placement, debris cleanup and camera reset. Also passed castling, en passant, promotion captures into each piece, self-check, illegal castle, stalemate, insufficient material, repetition, fifty moves, mate, surrender, reset and rotation. These tests do not measure visual quality.
+
+Remote Chromium checks included menu, computer opening as White, local e4 d5 exd5, keyboard Fool's Mate, result and rematch, persistence and a rook vs knight corner preview. Portrait previews used 390×844 and 820×870 embedded viewports. A phone-width Low capture logged 31 frames over 4.67 seconds, an isolated Low corner duel 41 over 4.62, and a Low desktop surrender 17 over 3.71. High opening movement logged 3 frames over 1.09 seconds. Animation timing is clamped for stalls. These results fall below the requested performance goals. Real mobile and desktop GPU performance, audible mix, full interruption recovery, all matchup visuals and exhaustive rapid input are unverified.
+
+Art limitations include stylized segmented bodies, sliding bases, approximated contact and weapon reach, simplified horse gait, procedural gestures instead of individually skinned animation clips, repeated camera and attack motifs, a static hall plate, and potential clipping. Finishing strikes fracture the surface at once. Checkmate uses a bowed king and staggered fragment bursts instead of full skeletal kneeling and spreading crack maps. A production realism pass still needs sculpted and skinned models, paired animation cleanup, a modeled chamber, authored destruction and recorded orchestral and stone sound assets.
