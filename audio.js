@@ -99,15 +99,18 @@ function stopAccent() {
   accent.src.stop(ctx.currentTime + 0.72);
   accent = null;
 }
-export function combat(on, type = "k") {
+export function combat(on, type = "k", delay = 0) {
   if (!ctx) return;
-  fade(bed, on ? 0.1 : 1, on ? 0.12 : 0.51);
+  fade(bed, on ? 0.1 : 1, on ? 0.12 + delay * 0.35 : 0.51);
   stopAccent();
   if (on) {
     accent = play(
       "siege" + { p: 0, k: 0, n: 1, r: 1, q: 2, b: 2 }[type],
       music,
       1.14,
+      0,
+      1,
+      delay,
     );
     play("depth", fx, 0.6, 0, 0.88);
     play("grind", fx, 0.65, 0, random());

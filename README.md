@@ -60,3 +60,7 @@ The 26 MP3 files ship with the game. To regenerate them offline run python score
 The camera cuts at 34.4% and 48.5% of the duel. The last shot widens through the strike and fracture, then rises back to the board. At low frame rates this section can take longer to preserve contact frames. The camera tests check zoom, translation and orientation around the impact.
 
 Run python fire.py alongside the other audio scripts to regenerate the 23-second hearth bed, 17-second ember layer and short flare. The two crossfaded loops vary independently. The full game now includes 28 sound files.
+
+## Current capture camera
+
+Every capture follows one uninterrupted camera path in camera.js. The descent lasts 2.55 seconds and the return lasts 2.65 seconds. The central 2.691 seconds retain the combat timing. The music offset preserves the parry and fracture cues. The timeline may run longer when frames drop to protect the strike. All 320 sampled paths now check camera position, orientation and lens continuity throughout the shot.

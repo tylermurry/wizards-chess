@@ -1,7 +1,14 @@
-import { direct, duelPose, beat } from "./direction.js";
+import { duelPose, beat } from "./direction.js";
 import { lens } from "./focus.js";
 import { effects, fissures } from "./impact.js";
-import { shortest, smooth } from "./camera.js";
+import {
+  shortest,
+  smooth,
+  tracking,
+  actionTime,
+  duration,
+  scoreDelay,
+} from "./camera.js";
 import { lettering } from "./lettering.js";
 import { splitStatue, sweep, prepareBreak, fall } from "./fracture.js";
 import * as T from "three";
@@ -368,8 +375,8 @@ export function stage(host, opt, input) {
         // Keep the blade contact and spreading cracks visible even after a dropped frame.
         if (
           protectStrike &&
-          elapsed + dt >= seconds * 0.485 &&
-          elapsed < seconds * 0.69
+          actionTime((elapsed + dt) / seconds) >= 0.485 &&
+          actionTime(elapsed / seconds) < 0.69
         )
           dt = Math.min(dt, 0.105);
         elapsed += dt;
@@ -493,7 +500,7 @@ export function stage(host, opt, input) {
       u = swap(u, m.from);
       target = swap(target, m.flags.includes("e") ? m.to[0] + m.from[1] : m.to);
     }
-    combat(true, u.typeId);
+    combat(true, u.typeId, scoreDelay);
     const reduced = globalThis.matchMedia?.(
       "(prefers-reduced-motion: reduce)",
     ).matches;
@@ -523,8 +530,9 @@ export function stage(host, opt, input) {
       broken = false;
     host.classList?.add("combat");
     await run(
-      5.85,
-      (t, dt) => {
+      duration,
+      (progress, dt) => {
+        const t = actionTime(progress);
         const { block: hit, counter: retort, kill, wind } = beat(t);
         let f = smooth((t - 0.018) / 0.244),
           end = smooth((t - 0.75) / 0.219);
@@ -596,7 +604,7 @@ export function stage(host, opt, input) {
             rubble,
           );
 
-        const zoom = direct(cam, {
+        const zoom = tracking(cam, {
           victim: target.typeId,
           angle,
           distance,

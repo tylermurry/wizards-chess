@@ -73,7 +73,7 @@ for (let [pair] of Object.entries(fights))
       v.sync(board, color === "b");
       let t = now;
       await v.move({ from, to, piece: pair[0], captured: pair[1], flags: "c" });
-      assert(now - t >= 3000 && now - t <= 6000);
+      assert(now - t >= 7850 && now - t <= 8000);
       assert.equal(v.rubble.children.length, 0);
       assert(!v.units()[to].visible);
       assert(
@@ -132,7 +132,12 @@ console.log(
 );
 
 // Test both sides of every camera move, especially the opening and closing frames.
-const { direct } = await import("./direction.js");
+const { tracking, actionTime, duration, scoreDelay } =
+  await import("./camera.js");
+assert(Math.abs(actionTime(2.55 / duration) - 0.263) < 1e-7);
+assert(Math.abs(actionTime(1 - 2.65 / duration) - 0.723) < 1e-7);
+for (const t of [0.344, 0.44, 0.592, 0.64])
+  assert(Math.abs(actionTime((scoreDelay + t * 5.85) / duration) - t) < 1e-7);
 const { checkCue } = await import("./audio.js");
 const checkGame = new Chess();
 for (const move of [
@@ -177,8 +182,8 @@ for (let shot = 1; shot <= 5; shot++)
           const attacker = { position: point.clone().sub(dir) };
           let prev, lastPosition, lastFov;
           for (let j = 0; j <= 340; j++) {
-            const t = j / 340;
-            direct(camera, {
+            const t = actionTime(j / 340);
+            tracking(camera, {
               angle,
               distance,
               attacker,
@@ -195,22 +200,21 @@ for (let shot = 1; shot <= 5; shot++)
               assert(Math.abs(camera.fov - 27) < 1e-5);
             }
             if (prev) {
-              const cut =
-                !reduced &&
-                [0.344, 0.485].some((c) => t >= c && (j - 1) / 340 < c);
+              assert(lastPosition.distanceTo(camera.position) < 1.6);
+              assert(Math.abs(lastFov - camera.fov) < 0.25);
               assert(Number.isFinite(prev.angleTo(camera.quaternion)));
-              if (!cut)
-                assert(
-                  prev.angleTo(camera.quaternion) < 0.16,
-                  JSON.stringify({
-                    angle,
-                    i,
-                    shot,
-                    t,
-                    aspect,
-                    delta: prev.angleTo(camera.quaternion),
-                  }),
-                );
+
+              assert(
+                prev.angleTo(camera.quaternion) < 0.055,
+                JSON.stringify({
+                  angle,
+                  i,
+                  shot,
+                  t,
+                  aspect,
+                  delta: prev.angleTo(camera.quaternion),
+                }),
+              );
               if (j === 1 || j === 340)
                 assert(prev.angleTo(camera.quaternion) < 0.001);
             }
@@ -225,7 +229,7 @@ for (let shot = 1; shot <= 5; shot++)
           }
         }
 console.log(
-  "320 camera routes passed between-cut orientation and exact return checks",
+  "320 camera routes passed uninterrupted camera motion and exact return checks",
 );
 
 // Verify that the original posed skin (including weapons and trim) survives
