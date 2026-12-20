@@ -1,615 +1,477 @@
 import * as T from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-const pi = Math.PI,
-  cache = {};
-export function sculpt(type, mat, trim, voidMat, low = false) {
-  const key = type + mat.uuid + low;
-  if (cache[key]) return rig(cache[key].clone(), type);
-  const root = new T.Group(),
-    horse = type === "n",
-    rook = type === "r",
-    king = type === "k",
-    queen = type === "q",
-    cleric = type === "b",
-    royal = king || queen,
-    pawn = type === "p";
-  function joint(parent, name, x, y, z) {
-    let g = new T.Group();
-    g.name = name;
-    parent.add(g);
-    g.position.set(x, y, z);
-    return g;
-  }
-  const pieces = new Map();
-  function shape(g, geo, x, y, z, m = mat, a = 0, b = 0, c = 0) {
-    geo.rotateX(a);
-    geo.rotateY(b);
-    geo.rotateZ(c);
-    geo.translate(x, y, z);
-    if (!pieces.has(g)) pieces.set(g, new Map());
-    let parts = pieces.get(g);
-    if (!parts.has(m)) parts.set(m, []);
-    parts.get(m).push(geo.index ? geo.toNonIndexed() : geo);
-  }
-  function oval(g, x, y, z, w, h, d, m, a, b, c) {
-    shape(
-      g,
-      new T.SphereGeometry(1, low ? 6 : 12, low ? 4 : 8).scale(w, h, d),
-      x,
-      y,
-      z,
-      m,
-      a,
-      b,
-      c,
-    );
-  }
-  function box(g, x, y, z, w, h, d, m, a, b, c) {
-    shape(g, new T.BoxGeometry(w, h, d), x, y, z, m, a, b, c);
-  }
-  function turn(g, x, y, z, points, m = mat, n = 20, rx = 0, rz = 0) {
-    shape(
-      g,
-      new T.LatheGeometry(
-        points.map(([y, r]) => new T.Vector2(r, y)),
-        low ? Math.max(5, Math.floor(n * 0.46)) : n,
-      ),
-      x,
-      y,
-      z,
-      m,
-      rx,
-      0,
-      rz,
-    );
-  }
-  function rod(g, x, y, z, r, h, m = mat, rx = 0, rz = 0) {
-    shape(
-      g,
-      new T.CylinderGeometry(r, r, h, low ? 5 : 10),
-      x,
-      y,
-      z,
-      m,
-      rx,
-      0,
-      rz,
-    );
-  }
-  function wreath(g, n, r, fn) {
-    for (let i = 0; i < n; i++) {
-      let a = (i * 2 * pi) / n;
-      fn(Math.sin(a) * r, Math.cos(a) * r, a, i);
-    }
-  }
-  turn(
-    root,
-    0,
-    0,
-    0,
-    [
-      [0, 0.37],
-      [0.018, 0.39],
-      [0.05, 0.39],
-      [0.064, 0.36],
-      [0.085, 0.345],
-      [0.102, 0.355],
-      [0.115, 0.32],
-      [0.12, 0],
-    ],
-    mat,
-    32,
-  );
-  turn(
-    root,
-    0,
-    0,
-    0,
-    [
-      [0.045, 0.392],
-      [0.058, 0.38],
-      [0.065, 0.36],
-    ],
-    trim,
-    32,
-  );
-  const h = horse ? 0.87 : 0.53,
-    body = joint(root, "spine", 0, h, 0);
-  if (horse) {
-    oval(root, 0, 0.58, 0, 0.214, 0.23, 0.427);
-    oval(root, 0, 0.81, 0.31, 0.154, 0.37, 0.177, mat, 0.34);
-    oval(root, 0, 1.057, 0.43, 0.127, 0.142, 0.227, mat, 0.65);
-    oval(root, 0, 0.962, 0.585, 0.104, 0.092, 0.114, mat, 0.45);
-    for (let i = 0; i < 10; i++)
-      oval(
-        root,
-        0,
-        1.14 - i * 0.045,
-        0.293 - i * 0.019,
-        0.075,
-        0.13,
-        0.062,
-        trim,
-        0.56,
-      );
-    for (let s of [-1, 1]) {
-      turn(
-        root,
-        s * 0.072,
-        1.14,
-        0.385,
-        [
-          [0, 0.054],
-          [0.135, 0],
-        ],
-        mat,
-        7,
-        -0.15,
-        -s * 0.17,
-      );
-      oval(root, s * 0.106, 1.075, 0.5, 0.022, 0.021, 0.021, voidMat);
-      oval(root, s * 0.071, 0.958, 0.664, 0.017, 0.015, 0.02, voidMat);
-      box(root, s * 0.136, 0.918, 0.27, 0.016, 0.021, 0.545, trim, -0.48);
-      oval(root, s * 0.102, 0.414, -0.414, 0.051, 0.26, 0.051, mat, 0.28);
-    }
-    for (let i = 0; i < 4; i++) {
-      let leg = joint(
-        root,
-        "hoof" + i,
-        i % 2 ? 0.124 : -0.124,
-        0.58,
-        i < 2 ? 0.261 : -0.242,
-      );
-      turn(leg, 0, 0, 0, [
-        [-0.46, 0.068],
-        [-0.402, 0.057],
-        [-0.38, 0.034],
-        [-0.24, 0.049],
-        [-0.212, 0.041],
-        [-0.11, 0.083],
-        [0, 0.084],
-      ]);
-      rod(leg, 0, -0.439, 0, 0.068, 0.041, trim);
-    }
-  }
-  for (let s of [-1, 1]) {
-    const leg = joint(
-      root,
-      "leg" + s,
-      s * (horse ? 0.192 : 0.099),
-      h,
-      s * 0.041,
-    );
-    turn(
-      leg,
-      0,
-      0,
-      0,
-      [
-        [-0.385, 0.056],
-        [-0.33, 0.057],
-        [-0.257, 0.073],
-        [-0.235, 0.064],
-        [-0.215, 0.079],
-        [-0.18, 0.065],
-        [-0.07, 0.089],
-        [0, 0.081],
-      ],
-      mat,
-      12,
-    );
-    oval(leg, 0, -0.206, 0.049, 0.07, 0.073, 0.057);
-    oval(leg, 0, -0.374, 0.035, 0.072, 0.052, 0.123);
-    rod(leg, 0, -0.269, 0, 0.073, 0.021, trim);
-  }
-  let cloak = royal || cleric || rook;
-  if (cloak) {
-    let l = h - 0.14;
-    turn(body, 0, 0, 0, [
-      [-l, 0.293],
-      [-l + 0.03, 0.29],
-      [-0.2, 0.221],
-      [0.07, 0.14],
-    ]);
-    turn(
-      body,
-      0,
-      0,
-      0,
-      [
-        [-l, 0.296],
-        [-l + 0.026, 0.295],
-      ],
-      trim,
-    );
-    for (let i = -7; i <= 7; i++) {
-      let a = i * 0.215;
-      oval(
-        body,
-        0.216 * Math.sin(a),
-        0.022,
-        -0.197 * Math.cos(a),
-        0.051,
-        0.424,
-        0.069,
-        mat,
-        0.22 * Math.cos(a),
-        a,
-        0.23 * Math.sin(a),
-      );
-    }
-  }
-  turn(
-    body,
-    0,
-    0,
-    0,
-    [
-      [-0.125, 0.235],
-      [-0.097, 0.229],
-      [0, 0.157],
-      [0.053, 0.153],
-      [0.14, 0.202],
-      [0.241, 0.214],
-      [0.298, 0.122],
-      [0.335, 0.109],
-    ],
-    mat,
-    16,
-  );
-  for (let i = 0; i < 4; i++)
-    turn(
-      body,
-      0,
-      -0.113 + i * 0.038,
-      0,
-      [
-        [0, 0.236 - i * 0.019],
-        [0.014, 0.237 - i * 0.019],
-        [0.04, 0.207 - i * 0.019],
-      ],
-      i === 3 ? trim : mat,
-    );
-  oval(body, 0, 0.203, 0.104, 0.181, 0.139, 0.108);
-  for (let s of [-1, 1])
-    for (let i = 0; i < 3; i++)
-      oval(
-        body,
-        s * 0.077,
-        0.181 + i * 0.032,
-        0.191,
-        0.087,
-        0.011,
-        0.014,
-        trim,
-        0,
-        s * 0.23,
-        s * 0.44,
-      );
-  oval(body, 0, 0.22, 0.21, 0.033, 0.05, 0.019, trim);
-  if (cloak) {
-    for (let s of [-1, 1])
-      for (let i = 0; i < 3; i++)
-        oval(
-          body,
-          s * (0.086 + i * 0.022),
-          0.171 - i * 0.021,
-          -0.213 + i * 0.013,
-          0.12,
-          0.009,
-          0.015,
-          trim,
-          0,
-          -s * 0.4,
-          s * 0.64,
+import { pattern, surface } from "./patterns.js";
+const maps = {},
+  models = {},
+  materials = {},
+  parts = {},
+  pi = Math.PI;
+let loading;
+export function prepare(progress = () => {}) {
+  if (!loading) {
+    let loaded = 0;
+    loading = Promise.all(
+      [..."pknrbqh"].map(async (key) => {
+        let tex = await new T.TextureLoader().loadAsync(
+          "stone/" + key + ".webp",
         );
-    oval(body, 0, 0.129, -0.26, 0.047, 0.086, 0.027, trim);
-  }
-  const head = joint(body, "head", 0, 0.424, 0);
-  oval(head, 0, 0, 0, 0.135, 0.163, 0.139);
-  if (royal || cleric) {
-    oval(head, 0, -0.03, 0.066, 0.107, 0.128, 0.087);
-    for (let s of [-1, 1]) {
-      oval(head, 0.046 * s, -0.009, 0.142, 0.032, 0.009, 0.009, voidMat);
-      oval(
-        head,
-        0.049 * s,
-        0.007,
-        0.14,
-        0.046,
-        0.015,
-        0.018,
-        mat,
-        0,
-        0,
-        0.19 * s,
-      );
-      for (let i = 0; i < 4; i++)
-        oval(
-          head,
-          s * (0.103 + 0.009 * i),
-          -0.05,
-          0.069 - i * 0.047,
-          0.039,
-          0.181,
-          0.05,
-          mat,
-          -0.18,
-        );
-    }
-    turn(
-      head,
-      0,
-      -0.056,
-      0.151,
-      [
-        [0, 0.022],
-        [0.087, 0],
-      ],
-      mat,
-      6,
-    );
-    if (!queen)
-      for (let i = -4; i <= 4; i++)
-        oval(
-          head,
-          0.021 * i,
-          -0.143 + 0.009 * Math.abs(i),
-          0.138 - 0.008 * Math.abs(i),
-          0.028,
-          0.119,
-          0.033,
-          mat,
-          -0.24,
-          0,
-          -0.077 * i,
-        );
-    else oval(head, 0, -0.074, 0.144, 0.033, 0.005, 0.009, trim);
-  } else {
-    turn(head, 0, 0, 0, [
-      [-0.127, 0.112],
-      [-0.06, 0.149],
-      [0.023, 0.156],
-      [0.063, 0.162],
-      [0.11, 0.131],
-      [0.16, 0.073],
-      [0.176, 0],
-    ]);
-    turn(
-      head,
-      0,
-      0,
-      0,
-      [
-        [0.005, 0.159],
-        [0.034, 0.165],
-      ],
-      voidMat,
-    );
-    turn(
-      head,
-      0,
-      0,
-      0,
-      [
-        [0.035, 0.167],
-        [0.052, 0.172],
-        [0.065, 0.159],
-      ],
-      trim,
-    );
-    box(head, 0, -0.017, 0.16, 0.023, 0.13, 0.017, trim);
-    for (let s of [-1, 1])
-      for (let i = 1; i <= 4; i++)
-        box(
-          head,
-          s * 0.024 * i,
-          -0.049,
-          0.15 - 0.007 * i,
-          0.009,
-          0.052,
-          0.011,
-          voidMat,
-        );
-  }
-  if (rook) {
-    turn(
-      head,
-      0,
-      0,
-      0,
-      [
-        [0.056, 0.165],
-        [0.09, 0.19],
-        [0.121, 0.19],
-        [0.138, 0.213],
-        [0.178, 0.213],
-        [0.18, 0],
-      ],
-      mat,
-      12,
-    );
-    wreath(head, 8, 0.18, (x, z, a) =>
-      box(head, x, 0.208, z, 0.081, 0.091, 0.065, mat, 0, a),
-    );
-  } else if (royal) {
-    turn(
-      head,
-      0,
-      0,
-      0,
-      [
-        [0.045, 0.139],
-        [0.059, 0.163],
-        [0.08, 0.149],
-        [0.146, 0.166],
-        [0.156, 0.174],
-        [0.166, 0.159],
-      ],
-      trim,
-    );
-    wreath(head, queen ? 10 : 8, 0.145, (x, z, a, i) => {
-      turn(
-        head,
-        x,
-        0.125,
-        z,
-        [
-          [0, 0.048],
-          [0.052, 0.042],
-          [i % 2 ? 0.122 : 0.178, 0],
-        ],
-        trim,
-        5,
-      );
-      oval(head, x * 1.09, 0.108, z * 1.09, 0.019, 0.03, 0.019, mat);
+        tex.colorSpace = T.SRGBColorSpace;
+        tex.anisotropy = 1;
+        maps[key] = tex;
+        progress(++loaded);
+      }),
+    ).catch((e) => {
+      loading = null;
+      throw e;
     });
-    if (king) {
-      box(head, 0, 0.291, 0, 0.049, 0.27, 0.045, trim);
-      box(head, 0, 0.35, 0, 0.173, 0.05, 0.045, trim);
-    }
-  } else if (cleric) {
-    for (let s of [-1, 1])
-      turn(
-        head,
-        s * 0.039,
-        0.038,
-        0,
-        [
-          [0, 0.121],
-          [0.103, 0.115],
-          [0.239, 0.061],
-          [0.32, 0],
-        ],
-        mat,
-        10,
-        0,
-        s * 0.09,
-      );
-    rod(head, 0, 0.079, 0, 0.166, 0.039, trim);
-  } else if (horse) {
-    for (let i = 0; i < 8; i++)
-      oval(
-        head,
-        0,
-        0.181 - i * 0.014,
-        -i * 0.034,
-        0.042,
-        0.091,
-        0.054,
-        trim,
-        -0.74,
-      );
   }
-  for (let s of [-1, 1]) {
-    let arm = joint(body, "arm" + s, s * (rook ? 0.242 : 0.207), 0.237, 0);
-    oval(arm, 0, -0.107, 0, 0.084, 0.164, 0.093);
-    for (let i = 0; i < 3; i++)
-      oval(
-        arm,
-        0,
-        0.048 - i * 0.046,
-        0,
-        (rook ? 0.173 : 0.126) - i * 0.009,
-        0.08,
-        0.14,
-        i === 1 ? trim : mat,
+  return loading;
+}
+function stone(type, black, low) {
+  const key = type + black + low;
+  if (materials[key]) return materials[key];
+  const tex = maps[type] || null;
+  const color = black ? 0x757f92 : 0xfffaf2;
+  const m = low
+    ? new T.MeshLambertMaterial({
+        color,
+        map: tex,
+        emissive: black ? 0x141a23 : 0x17120e,
+      })
+    : new T.MeshStandardMaterial({
+        color,
+        roughness: black ? 0.44 : 0.54,
+        metalness: black ? 0.12 : 0.02,
+        map: tex,
+        bumpMap: tex,
+        bumpScale: 0.0045,
+        emissive: black ? 0x0d111a : 0x0b0904,
+      });
+  // Keep the gilded inlay warm on both armies.
+  if (black && !low)
+    m.onBeforeCompile = (shader) => {
+      shader.fragmentShader = shader.fragmentShader.replace(
+        "#include <map_fragment>",
+        `#include <map_fragment>
+ #ifdef USE_MAP
+ vec3 albedo=texture2D(map,vMapUv).rgb;
+ float gild=smoothstep(.16,.40,albedo.r-albedo.b);
+ diffuseColor.rgb=mix(diffuseColor.rgb,albedo*vec3(.70,.51,.29),gild*.84);
+ #endif`,
       );
-    oval(arm, 0, -0.211, 0.091, 0.074, 0.075, 0.158, mat, 0.19);
-    for (let i = 0; i < 3; i++)
-      rod(
-        arm,
-        0,
-        -0.223,
-        0.107 + i * 0.032,
-        0.078 - i * 0.004,
-        0.023,
-        i === 0 ? trim : mat,
-        pi / 2,
+    };
+  materials[key] = m;
+  return m;
+}
+const V = (...args) => new T.Vector3(...args);
+function loft(part, idx, unit, origin, low, type) {
+  const key = type + part.id + low;
+  if (parts[key]) return parts[key];
+  const head = part.id === "head",
+    rows = low ? 2 : head ? 46 : 22,
+    cols = low ? 10 : head ? 48 : 24;
+  let geo = new T.BufferGeometry(),
+    pos = [],
+    uv = [],
+    indices = [];
+  const ys = new Set(
+    part.profile.map(
+      (a) =>
+        (a[0] - part.profile[0][0]) /
+        (part.profile.at(-1)[0] - part.profile[0][0]),
+    ),
+  );
+  for (let i = 0; i <= rows; i++) ys.add(i / rows);
+  let yvals = Array.from(ys).sort((a, b) => a - b);
+  for (let j = 0; j < yvals.length; j++)
+    for (let i = 0; i <= cols; i++) {
+      let u = i / cols,
+        v = yvals[j],
+        [x, y, z, c] = surface(part, u, v);
+      if (head && c > 0.4) {
+        let theta = (u - 0.5) * 2 * pi;
+        const eye = { k: 44, q: 46, b: 56, n: 55, p: 32, r: 26 }[type] || 44;
+        let nose = Math.exp(-theta * theta * 46 - (y - eye - 5) ** 2 / 24),
+          socket = Math.exp(
+            -((Math.abs(theta) - 0.37) ** 2) * 38 - (y - eye) ** 2 / 7,
+          );
+        z += (nose * 4.4 - socket * 1.9) * c;
+      }
+      pos.push(
+        x * unit - origin.x,
+        (341 - y) * unit - origin.y,
+        z * unit - origin.z,
       );
-    oval(arm, 0, -0.217, 0.234, 0.068, 0.073, 0.071);
-    if (s === -1 && !royal && !cleric) {
-      let r = rook ? 0.25 : 0.196;
-      rod(arm, 0, -0.17, 0.309, r, 0.063, trim, pi / 2);
-      rod(arm, 0, -0.17, 0.347, r * 0.9, 0.021, mat, pi / 2);
-      oval(arm, 0, -0.17, 0.365, 0.066, 0.066, 0.042, trim);
-      wreath(arm, 12, r * 0.79, (x, y) =>
-        oval(arm, x, y - 0.17, 0.363, 0.012, 0.012, 0.011, trim),
+      uv.push(
+        ((idx % 4) + (4.5 + 503 * u) / 512) / 4,
+        1 - (Math.floor(idx / 4) + (4.5 + 503 * v) / 512) / 4,
       );
-    } else if (s === 1) {
-      let weapon = joint(arm, "blade", 0, -0.215, 0.238);
-      rod(weapon, 0, 0.04, 0, 0.023, 0.42, trim);
-      oval(weapon, 0, -0.161, 0, 0.045, 0.052, 0.045, trim);
-      if (rook) {
-        rod(weapon, 0, 0.34, 0, 0.034, 0.59);
-        box(weapon, 0, 0.595, 0, 0.185, 0.193, 0.356);
-        box(weapon, 0, 0.595, 0, 0.201, 0.21, 0.109, trim);
-        for (let z of [-0.17, 0.17]) {
-          box(weapon, 0, 0.595, z, 0.205, 0.21, 0.046, trim);
-          box(weapon, 0, 0.595, z * 1.17, 0.158, 0.166, 0.024);
-        }
-      } else if (cleric || pawn) {
-        rod(weapon, 0, 0.184, 0, 0.022, 1.17);
-        turn(
-          weapon,
-          0,
-          0.723,
-          0,
-          [
-            [0, 0.028],
-            [0.076, cleric ? 0.106 : 0.061],
-            [0.23, 0],
-          ],
-          trim,
-          6,
-        );
-      } else {
-        box(weapon, 0, 0.129, 0, 0.26, 0.036, 0.045, trim);
-        turn(
-          weapon,
-          0,
-          0,
-          0,
-          [
-            [0.145, 0.056],
-            [0.201, 0.061],
-            [0.696, 0.04],
-            [0.856, 0],
-          ],
-          mat,
-          4,
-        );
-        box(weapon, 0, 0.402, 0.04, 0.011, 0.495, 0.015, trim);
+      if (i && j) {
+        let k = j * (cols + 1) + i;
+        indices.push(k - cols - 2, k - 1, k, k - cols - 2, k, k - cols - 1);
       }
     }
+  const end = (yvals.length - 1) * (cols + 1);
+  for (let k = 1; k < cols - 1; k++)
+    indices.push(0, k, k + 1, end, end + k + 1, end + k);
+  geo.setAttribute("position", new T.Float32BufferAttribute(pos, 3));
+  geo.setAttribute("uv", new T.Float32BufferAttribute(uv, 2));
+  geo.setIndex(indices);
+  geo.computeVertexNormals();
+  let norm = geo.attributes.normal;
+  for (let j = 0; j < yvals.length; j++) {
+    let i = j * (cols + 1),
+      n = V()
+        .fromBufferAttribute(norm, i)
+        .add(V().fromBufferAttribute(norm, i + cols))
+        .normalize();
+    norm.setXYZ(i, n.x, n.y, n.z);
+    norm.setXYZ(i + cols, n.x, n.y, n.z);
   }
-  for (let [g, sets] of pieces)
-    for (let [m, geos] of sets) {
-      let mesh = new T.Mesh(mergeGeometries(geos), m);
-      mesh.castShadow = mesh.receiveShadow = true;
-      g.add(mesh);
-    }
-  root.scale.setScalar(
-    { p: 0.71, n: 0.87, b: 0.92, r: 1.04, q: 1, k: 1.08 }[type],
-  );
-  cache[key] = root;
-  return rig(root.clone(), type);
+  parts[key] = geo;
+  return geo;
 }
-function rig(g, type) {
+function mesh(g, geometry, m) {
+  let obj = new T.Mesh(geometry, m);
+  obj.castShadow = obj.receiveShadow = true;
+  g.add(obj);
+  return obj;
+}
+function extras(parent, gold, steel, fn) {
+  const boxes = new Map();
+  function add(geo, x, y, z, mat = gold, rx = 0, ry = 0, rz = 0) {
+    geo.rotateX(rx);
+    geo.rotateY(ry);
+    geo.rotateZ(rz);
+    geo.translate(x, y, z);
+    if (!boxes.has(mat)) boxes.set(mat, []);
+    boxes.get(mat).push(geo.index ? geo.toNonIndexed() : geo);
+  }
+  function pole(radius, start, end, mat = gold) {
+    add(
+      new T.CylinderGeometry(radius, radius, end - start, 12),
+      0,
+      (start + end) / 2,
+      0,
+      mat,
+    );
+  }
+  function lathe(profile, m = gold, n = 16) {
+    add(
+      new T.LatheGeometry(
+        profile.map(([y, r]) => new T.Vector2(r, y)),
+        n,
+      ),
+      0,
+      0,
+      0,
+      m,
+    );
+  }
+  fn(add, pole, lathe);
+  for (let [mat, ary] of boxes) mesh(parent, mergeGeometries(ary), mat);
+}
+const metal = new T.MeshStandardMaterial({
+    color: 0xb7b9ba,
+    roughness: 0.27,
+    metalness: 0.47,
+  }),
+  grip = new T.MeshStandardMaterial({ color: 0x43332a, roughness: 0.72 });
+function weapon(g, t, gold, marble) {
+  extras(g, gold, metal, (add, pole, lathe) => {
+    const lance = t === "p" || t === "b",
+      hammer = t === "r";
+    pole(
+      0.017,
+      lance ? -0.38 : -0.125,
+      lance ? 0.71 : hammer ? 0.58 : 0.15,
+      grip,
+    );
+    for (let i = -5; i <= 5; i++) pole(0.019, i * 0.019, i * 0.019 + 0.005);
+    lathe([
+      [-0.177, 0],
+      [-0.156, 0.03],
+      [-0.129, 0.034],
+      [-0.12, 0.016],
+    ]);
+    if (lance) {
+      pole(0.012, 0.1, 0.77);
+      pole(0.023, 0.675, 0.718);
+      pole(0.026, -0.393, -0.365);
+      if (t === "p")
+        lathe(
+          [
+            [0.715, 0.012],
+            [0.76, 0.055],
+            [0.84, 0.032],
+            [1.01, 0],
+          ],
+          metal,
+          4,
+        );
+      else {
+        for (let j = 0; j < 8; j++) {
+          let a = (j * pi) / 4;
+          add(
+            new T.TorusGeometry(0.066, 0.009, 5, 18),
+            0.045 * Math.sin(a),
+            0.807,
+            0.045 * Math.cos(a),
+            gold,
+            0,
+            a + pi / 2,
+            0,
+          );
+        }
+        lathe(
+          [
+            [0.72, 0.01],
+            [0.785, 0.042],
+            [0.856, 0.035],
+            [0.964, 0],
+          ],
+          marble,
+          8,
+        );
+      }
+    } else if (hammer) {
+      add(new T.BoxGeometry(0.126, 0.139, 0.275), 0, 0.504, 0, marble);
+      for (let s of [-1, 1]) {
+        add(new T.BoxGeometry(0.159, 0.169, 0.036), 0, 0.504, s * 0.135);
+        add(new T.BoxGeometry(0.126, 0.137, 0.026), 0, 0.504, s * 0.162, metal);
+        add(new T.OctahedronGeometry(0.059), s * 0.069, 0.504, 0, gold);
+      }
+      pole(0.038, 0.416, 0.597);
+    } else {
+      let length = t === "k" ? 0.85 : t === "n" ? 0.78 : 0.73;
+      lathe(
+        [
+          [0.11, 0.024],
+          [0.151, 0.054],
+          [0.212, 0.045],
+          [length - 0.105, 0.026],
+          [length, 0],
+        ],
+        metal,
+        4,
+      );
+      for (let s of [-1, 1]) {
+        add(
+          new T.BoxGeometry(0.13, 0.023, 0.033),
+          s * 0.06,
+          0.12,
+          0,
+          gold,
+          0,
+          0,
+          s * 0.16,
+        );
+        add(new T.OctahedronGeometry(0.026), s * 0.122, 0.131, 0);
+      }
+      add(new T.OctahedronGeometry(0.045), 0, 0.123, 0);
+    }
+  });
+}
+function create(type, base, gold, low, black) {
+  const root = new T.Group(),
+    n = type === "n",
+    height = { p: 1.03, b: 1.346, k: 1.458, n: 1.088, r: 1.28, q: 1.394 }[type],
+    unit = height / 341;
+  const origins = new Map([[root, V()]]);
+  function joint(parent, name, pos) {
+    const g = new T.Group();
+    g.name = name;
+    g.position.copy(pos).sub(origins.get(parent));
+    parent.add(g);
+    origins.set(g, pos);
+    return g;
+  }
+  const body = joint(root, "spine", V(0, 186 * unit, 0)),
+    head = joint(body, "head", V(0, (type === "b" ? 257 : 277) * unit, 0));
+  const links = { head, body, skirt: body, cape: body, hair: head };
+  const patternData = pattern(type);
+  for (let s of [-1, 1]) {
+    const arm = patternData.find((p) => p.id === "arm" + s).profile,
+      fore = patternData.find((p) => p.id === "fore" + s).profile;
+    const shoulder = (links["arm" + s] = joint(
+      body,
+      "arm" + s,
+      V(s * arm[0][3] * unit, (341 - arm[1][0]) * unit, 0),
+    ));
+    const elbow = (links["fore" + s] = joint(
+      shoulder,
+      "fore" + s,
+      V(s * fore[1][3] * unit, (341 - fore[1][0]) * unit, 0),
+    ));
+    let hand = fore.at(-3);
+    const wrist = joint(
+      elbow,
+      s === 1 ? "blade" : "hand",
+      V(s * hand[3] * unit, (341 - hand[0]) * unit, hand[4] * unit),
+    );
+    if (s === 1) weapon(wrist, type, gold, base);
+    const leg = (links["leg" + s] = joint(
+      root,
+      "leg" + s,
+      V(s * 24 * unit, 168 * unit, 0),
+    ));
+    const calf = (links["calf" + s] = joint(
+      leg,
+      "calf" + s,
+      V(s * 28 * unit, 108 * unit, 0),
+    ));
+    if (n) {
+      leg.rotation.z = s * 0.495;
+      calf.rotation.z = -s * 0.49;
+      leg.rotation.x = -0.72;
+      calf.rotation.x = 1.04;
+    }
+  }
+  function attach(t, items, factor) {
+    items.forEach((p, i) => {
+      let parent = links[p.id];
+      mesh(
+        parent,
+        loft(p, i, factor, origins.get(parent), low, t),
+        stone(t, black, low),
+      );
+    });
+  }
+  attach(type, patternData, unit);
+  if (n) {
+    let horse = joint(root, "mount", V());
+    for (let key of ["chest", "tail", "neck", "muzzle", "ear1", "ear-1"])
+      links[key] = horse;
+    let hu = 1.045 / 341;
+    for (let j = 0; j < 4; j++)
+      links["hoof" + j] = joint(
+        horse,
+        "hoof" + j,
+        V((j % 2 ? 1 : -1) * 0.072, 0.448, j < 2 ? 0.209 : -0.336),
+      );
+    attach("h", pattern("h"), hu);
+    for (let g of [body, links.leg1, links["leg-1"]]) g.position.y += 0.19;
+    links.skirt.children.find(
+      (m) => m.isMesh && m.geometry === parts[type + "skirt" + low],
+    ).scale.y = 0.79;
+  }
+  if (type === "k" || type === "q" || type === "b" || type === "r") {
+    const band = joint(
+      head,
+      "diadem",
+      V(0, unit * (type === "r" ? 319 : type === "b" ? 294 : 311), 0),
+    );
+    extras(band, gold, base, (add, pole, lathe) => {
+      const rad = unit * (type === "q" ? 16 : 18);
+      for (let j = 0; j < 2; j++)
+        add(
+          new T.TorusGeometry(rad, 0.0035, 6, 32),
+          0,
+          j * 0.017,
+          0,
+          gold,
+          pi / 2,
+        );
+      for (let j = 0; j < 12; j++) {
+        const a = (j * pi) / 6,
+          x = Math.sin(a) * rad,
+          z = Math.cos(a) * rad;
+        if (type === "r") {
+          if (j % 2)
+            add(
+              new T.BoxGeometry(0.036, 0.049, 0.019),
+              x,
+              0.034,
+              z,
+              base,
+              0,
+              a,
+            );
+          continue;
+        }
+        const tall = (j % 2 ? 0.061 : 0.099) * (type === "b" ? 0.62 : 1);
+        add(
+          new T.ConeGeometry(0.012, tall, 5),
+          x * 1.06,
+          tall / 2 + 0.011,
+          z * 1.06,
+          gold,
+          0.16 * Math.cos(a),
+          0,
+          -0.16 * Math.sin(a),
+        );
+        add(new T.OctahedronGeometry(0.011), x * 1.13, tall + 0.013, z * 1.13);
+      }
+    });
+  }
+  return root;
+}
+export function sculpt(type, base, gold, ink, low) {
+  const k = type + base.uuid + low;
+  const g = (models[k] ??= create(
+    type,
+    base,
+    gold,
+    low,
+    base.color.r < 0.2,
+  )).clone();
   g.typeId = type;
-  for (let n of [
+  for (const o of [
     "spine",
     "head",
     "blade",
+    "hand",
     "leg1",
     "leg-1",
+    "calf1",
+    "calf-1",
     "arm1",
     "arm-1",
+    "fore1",
+    "fore-1",
     "hoof0",
     "hoof1",
     "hoof2",
     "hoof3",
+    "mount",
   ])
-    g[n] = g.getObjectByName(n);
+    g[o] = g.getObjectByName(o);
+  g.rest = g.spine.position.y;
+  g.fore1.rotation.x = -0.59;
+  g["fore-1"].rotation.x = -0.24;
+  g.blade.rotation.x = 0.87;
   return g;
+}
+// Batch armor and limbs in their resting pose. The rig stays available for the next action.
+const batches = new Map();
+export function freeze(g) {
+  const key = g.typeId + g.color;
+  let batch = batches.get(key);
+  if (!batch) {
+    const originals = new Map(),
+      pivot = g.position.clone(),
+      yaw = g.rotation.y;
+    g.position.set(0, 0, 0);
+    g.rotation.y = 0;
+    g.updateMatrixWorld(true);
+    g.traverse((m) => {
+      if (!m.isMesh || m.material.transparent) return;
+      const geo = m.geometry.clone().applyMatrix4(m.matrixWorld);
+      if (!originals.has(m.material)) originals.set(m.material, []);
+      originals.get(m.material).push(geo.index ? geo.toNonIndexed() : geo);
+    });
+    g.position.copy(pivot);
+    g.rotation.y = yaw;
+    batch = new T.Group();
+    for (let [m, geos] of originals) mesh(batch, mergeGeometries(geos), m);
+    batches.set(key, batch);
+  }
+  const rest = batch.clone();
+  const articulated = g.children.filter((child) => !child.isMesh);
+  for (let child of articulated) child.visible = false;
+  g.add(rest);
+  g.awaken = () => {
+    g.remove(rest);
+    for (let child of articulated) child.visible = true;
+  };
 }

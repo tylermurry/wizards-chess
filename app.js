@@ -1,3 +1,4 @@
+import { prepare } from "./army.js";
 import { Chess } from "chess.js";
 import { stage } from "./stage.js";
 import { sound, mix, unlock } from "./audio.js";
@@ -8,6 +9,7 @@ const $ = (s) => document.getElementById(s),
   hud = $("status"),
   opts = {
     quality: "Auto",
+    letters: "Normal",
     effects: 77,
     music: 44,
     mute: false,
@@ -126,6 +128,7 @@ panel.addEventListener("click", (e) => {
   let b = e.target;
   if (!b.dataset.prop) return;
   opts[b.dataset.prop] = b.textContent;
+  if (b.dataset.prop === "letters") view?.labels();
   for (let el of b.parentNode.children) el.classList.toggle("active", el === b);
   save();
 });
@@ -165,7 +168,9 @@ $("settings").onclick = () => {
     slider("Music", "music") +
       slider("Sound effects", "effects") +
       "<label>Graphics quality</label>" +
-      choices("quality", ["Low", "Auto", "High"]),
+      choices("quality", ["Low", "Auto", "High"]) +
+      "<label>Piece letters</label>" +
+      choices("letters", ["Off", "Normal", "Large"]),
     { Done: apply },
     apply,
   );
@@ -173,7 +178,7 @@ $("settings").onclick = () => {
 $("help").onclick = () =>
   modal(
     "How to Play",
-    "<p>White moves first. Select a warrior, then its destination. Select it again to cancel. On a keyboard, type both squares, like e2e4.</p><p>Standard chess rules apply. Trap the opposing king to win. Captures play out as duels, and the attacker always wins.</p><p>Threefold repetition and the fifty-move rule trigger automatic draws here.</p>",
+    "<p>White moves first. K king, Q queen, R rook, B bishop, N knight, P pawn. Change piece letters in Settings. Select a warrior, then its destination. Select it again to cancel. On a keyboard, type both squares, like e2e4.</p><p>Standard chess rules apply. Trap the opposing king to win. Captures play out as duels, and the attacker always wins.</p><p>Threefold repetition and the fifty-move rule trigger automatic draws here.</p>",
     { Understood: () => {} },
   );
 function setup(cpu) {
@@ -295,13 +300,24 @@ function start(snapshot) {
   hud.textContent = "Preparing the chamber…";
   msg("");
   requestAnimationFrame(() =>
-    requestAnimationFrame(() => {
+    requestAnimationFrame(async () => {
       try {
+        await prepare(
+          (n) => (hud.textContent = "Carving the armies · " + n + " / 7"),
+        );
         view ??= stage($("world"), opts, click);
         view.sync(game.board(), flip());
       } catch (e) {
         console.error(e);
         title();
+        if (e?.target?.src) {
+          modal(
+            "Artwork unavailable",
+            "<p>The statue textures could not be loaded. Check your connection and retry.</p>",
+            { Retry: () => start(snapshot), Back: () => {} },
+          );
+          return;
+        }
         modal(
           "Graphics unavailable",
           "<p>The 3D chamber needs WebGL 2. Enable hardware acceleration or try another browser.</p>",
@@ -502,6 +518,7 @@ if (
       home.hidden = true;
       $("world").hidden = false;
       state = "duel";
+      await prepare();
       view ??= stage($("world"), opts, click);
       let color = opts.color === "Black" ? "b" : "w",
         to = opts.arena === "Corner" ? "a8" : "e5",

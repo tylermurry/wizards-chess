@@ -36,13 +36,27 @@ export function strike(g, style, v, wind = 0) {
     parry: [-0.94, -0.7, 0.22, -0.2, 1.34, 0.31],
   }[style];
   let high = style === "down";
-  g.spine.rotation.set(bend * v - 0.24 * wind, yaw * v + 0.63 * wind, lean * v);
-  g.head.rotation.y = -yaw * v * 0.58;
-  g.arm1.rotation.set(
-    pitch * v - wind * (high ? 2.3 : 1),
-    -0.22 * v,
-    -wind * 0.69,
+
+  const w = Math.min(1, v),
+    block = ["block", "wall", "brace", "parry", "rear", "slip"].includes(style);
+  const swell = Math.max(w, wind);
+  g.spine.rotation.set(
+    bend * w * 0.66 - 0.16 * wind,
+    yaw * w * 0.48 + 0.49 * wind,
+    lean * w * 0.72,
   );
-  g["arm-1"].rotation.x = -guard * v;
-  g.blade.rotation.x = blade * v + 0.19 * wind;
+  g.head.rotation.y = -g.spine.rotation.y * 0.67;
+  const shoulder =
+    (block ? -0.59 : -1.04) * w +
+    pitch * w * 0.34 -
+    wind * (high ? 2.71 : 1.66);
+  g.arm1.rotation.set(shoulder, -0.15 * w, -wind * 0.53 + 0.15 * w);
+  g.fore1.rotation.x = -0.59 + 0.43 * w - 0.45 * wind;
+  g["arm-1"].rotation.x = -guard * w * 1.44;
+  g["fore-1"].rotation.x = -0.24 - guard * w * 0.86;
+  g.blade.rotation.x =
+    0.87 * (1 - swell) +
+    (blade - 0.39 - shoulder - g.fore1.rotation.x - bend * 0.58) * w +
+    (0.07 - shoulder - g.fore1.rotation.x) * wind;
+  if (g.mount && style === "rear") g.mount.rotation.x = -0.23 * w;
 }

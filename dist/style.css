@@ -439,3 +439,39 @@ b {
     margin-top: 12px;
   }
 }
+.insignia {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  transition: opacity 0.15s;
+  z-index: 1;
+}
+.insignia span {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  font:
+    700 17px/1 Georgia,
+    serif;
+  box-shadow:
+    0 1px 4px #000b,
+    0 0 0 1px #332516;
+  border: 1px solid #d2ab65;
+}
+.insignia .b {
+  background: #101419;
+  color: #ffe7b8;
+}
+.insignia .w {
+  background: #fff0cf;
+  color: #211b13;
+}
+header,
+#feedback {
+  z-index: 3;
+}
+#world {
+  isolation: isolate;
+}

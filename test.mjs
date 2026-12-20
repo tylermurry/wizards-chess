@@ -130,3 +130,54 @@ console.log(
   frames,
   "simulated frames",
 );
+
+// Test both sides of every camera move, especially the opening and closing frames.
+const { tracking } = await import("./camera.js");
+const T = await import("three");
+for (let angle of [0, Math.PI])
+  for (let aspect of [0.46, 1.5])
+    for (let reduced of [true, false])
+      for (let i = 0; i < 8; i++) {
+        const distance = Math.max(20.35, 19.1 / aspect + 2.45);
+        const camera = new T.PerspectiveCamera(27, aspect, 0.05, 100);
+        const home = new T.Vector3(
+          Math.sin(angle) * distance * 0.525,
+          distance * 0.851,
+          Math.cos(angle) * distance * 0.525,
+        );
+        const point = new T.Vector3(3.5, 0, -3.5),
+          dir = new T.Vector3(
+            Math.sin((i * Math.PI) / 4),
+            0,
+            Math.cos((i * Math.PI) / 4),
+          );
+        const attacker = { position: point.clone().sub(dir) };
+        let prev;
+        for (let j = 0; j <= 340; j++) {
+          const t = j / 340;
+          tracking(camera, {
+            angle,
+            distance,
+            attacker,
+            point,
+            dir,
+            t,
+            shot: 3,
+            reduced,
+            tall: true,
+          });
+          if (j === 0 || j === 340) {
+            assert(camera.position.distanceTo(home) < 1e-6);
+            assert(Math.abs(camera.fov - 27) < 1e-5);
+          }
+          if (prev) {
+            assert(prev.angleTo(camera.quaternion) < 0.09);
+            if (j === 1 || j === 340)
+              assert(prev.angleTo(camera.quaternion) < 0.001);
+          }
+          prev = camera.quaternion.clone();
+        }
+      }
+console.log(
+  "64 camera routes passed continuous orientation and exact return checks",
+);

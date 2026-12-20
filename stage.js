@@ -1,7 +1,9 @@
+import { tracking, shortest, smooth } from "./camera.js";
+import { lettering } from "./lettering.js";
 import { splitStatue, sweep } from "./fracture.js";
 import * as T from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
-import { sculpt } from "./army.js";
+import { sculpt, freeze } from "./army.js";
 import { fights, pulse, ease, clamp, strike } from "./duels.js";
 import { sound, combat } from "./audio.js";
 const V = (...args) => new T.Vector3(...args),
@@ -49,7 +51,7 @@ function marble(dark) {
 }
 export function stage(host, opt, input) {
   const r = new T.WebGLRenderer({
-      antialias: opt.quality !== "Low",
+      antialias: opt.quality === "High",
       alpha: true,
     }),
     scene = new T.Scene(),
@@ -57,6 +59,7 @@ export function stage(host, opt, input) {
     ray = new T.Raycaster(),
     floor = new T.Plane(V(0, 1, 0), 0);
   host.append(r.domElement);
+  const letters = lettering(host, opt, cam);
   r.domElement.setAttribute(
     "aria-label",
     "Chessboard. Type a move such as e2e4.",
@@ -74,7 +77,7 @@ export function stage(host, opt, input) {
   r.shadowMap.enabled = true;
   r.shadowMap.type = T.PCFSoftShadowMap;
   r.toneMapping = T.ACESFilmicToneMapping;
-  r.toneMappingExposure = 0.92;
+  r.toneMappingExposure = 0.98;
   const white = marble(false),
     black = marble(true),
     gold = mat(0xd5a65d, 0.31, 0.56),
@@ -191,6 +194,9 @@ export function stage(host, opt, input) {
     l.position.set(x, 2, -1);
     scene.add(l);
   }
+  const fill = new T.PointLight(0xffdfaf, 0, 7),
+    edgeLight = new T.PointLight(0xc7e2ff, 0, 6);
+  scene.add(fill, edgeLight);
   const ring = add(
     new T.RingGeometry(0.407, 0.468, 64),
     new T.MeshBasicMaterial({ color: 0xffc448, toneMapped: false }),
@@ -227,7 +233,7 @@ export function stage(host, opt, input) {
       (opt.quality === "Auto" && (slow || soft || innerWidth < 700));
     r.setPixelRatio(
       low
-        ? Math.min(1.4, 870 / innerWidth)
+        ? Math.min(1.55, 970 / innerWidth)
         : Math.min(
             devicePixelRatio,
             opt.quality === "High" ? 2 : opt.quality === "Low" ? 0.8 : 1.38,
@@ -237,6 +243,7 @@ export function stage(host, opt, input) {
     sun.castShadow = !low;
     sun.shadow.camera.updateProjectionMatrix();
     overview();
+    letters.layout(units);
     draw();
   }
   function draw() {
@@ -255,8 +262,8 @@ export function stage(host, opt, input) {
   occlusion.width = occlusion.height = 128;
   const ctx = occlusion.getContext("2d"),
     grad = ctx.createRadialGradient(64, 64, 0, 64, 64, 64);
-  grad.addColorStop(0, "#000");
-  grad.addColorStop(0.52, "#000b");
+  grad.addColorStop(0, "#0009");
+  grad.addColorStop(0.43, "#0005");
   grad.addColorStop(1, "#0000");
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, 128, 128);
@@ -265,17 +272,25 @@ export function stage(host, opt, input) {
       transparent: true,
       depthWrite: false,
     }),
-    aoGeo = new T.PlaneGeometry(1.24, 1.24);
-  function unit(type, color, square) {
-    let u = sculpt(type, army[color], trim[color], ink, low);
+    aoGeo = new T.PlaneGeometry(0.8, 0.59);
+  function unit(type, color, square, hero = false) {
+    let u = sculpt(type, army[color], trim[color], ink, !hero);
     const ao = new T.Mesh(aoGeo, aoMat);
     ao.rotation.x = -pi / 2;
     ao.position.y = 0.007;
     u.add(ao);
+    if (!u.mount)
+      for (let side of [-1, 1]) {
+        let foot = ao.clone();
+        foot.scale.set(0.6, 0.65, 1);
+        foot.position.set(side * 0.127, 0.006, 0.026);
+        u.add(foot);
+      }
     u.position.copy(pos(square));
     u.color = color;
     u.rotation.y = color === "w" ? pi : 0;
     u.home = u.rotation.y;
+    if (!hero) freeze(u);
     units[square] = u;
     people.add(u);
     return u;
@@ -289,6 +304,7 @@ export function stage(host, opt, input) {
     for (let p of board.flat()) if (p) unit(p.type, p.color, p.square);
     angle = flip ? pi : 0;
     overview();
+    letters.show(units);
     draw();
   }
   function select(square) {
@@ -311,9 +327,14 @@ export function stage(host, opt, input) {
     let sq =
       x >= 0 && x < 8 && z >= 0 && z < 8 ? "abcdefgh"[x] + (8 - z) : null;
     if (!sq || !units[sq]) {
-      let hit = ray
-        .intersectObjects(people.children, true)
-        .find((h) => !h.object.material.transparent);
+      let hit = ray.intersectObjects(people.children, true).find((h) => {
+        let o = h.object;
+        while (o) {
+          if (!o.visible) return false;
+          o = o.parent;
+        }
+        return !h.object.material.transparent;
+      });
       if (hit) {
         let obj = hit.object;
         while (obj.parent !== people) obj = obj.parent;
@@ -375,7 +396,9 @@ export function stage(host, opt, input) {
         elapsed = 0,
         frames = 0;
       function step(now) {
-        let dt = document.hidden ? 0 : Math.min(0.55, (now - last) / 1000);
+        let dt = document.hidden
+          ? 0
+          : Math.min(0.4, Math.max(0, (now - last) / 1000));
         last = now;
         elapsed += dt;
         fn(clamp(elapsed / seconds), Math.min(0.08, dt));
@@ -401,17 +424,20 @@ export function stage(host, opt, input) {
     });
   }
   function walk(u, t, d) {
-    let n = Math.max(2, Math.round(d * 1.7)),
+    let n = Math.max(2, Math.round(d * 2.2)),
       s = Math.sin(t * pi * n),
       w = Math.sin(pi * t);
-    u.spine.position.y = (u.typeId === "n" ? 0.87 : 0.53) + Math.abs(s) * 0.042;
+    u.spine.position.y = u.rest + Math.abs(s) * 0.026;
     u.spine.rotation.y = 0.15 * s;
     for (let i of [1, -1]) {
-      u["leg" + i].rotation.x = s * i * 0.58;
+      if (!u.mount) {
+        u["leg" + i].rotation.x = s * i * 0.47;
+        u["calf" + i].rotation.x = Math.max(0, -s * i) * 0.54;
+      }
       u["arm" + i].rotation.x = -s * i * 0.26;
     }
     if (u.typeId === "n") {
-      u.position.y = w * 1.27;
+      u.position.y = w * (d > 1.6 ? 1.1 : 0.04);
       for (let i = 0; i < 4; i++)
         u["hoof" + i].rotation.x = (i % 2 ? 1 : -1) * s * 0.62;
     }
@@ -420,17 +446,49 @@ export function stage(host, opt, input) {
       sound("step", u.position.x / 5);
     }
   }
+  function veil(u, value) {
+    u.visible = value > 0.005;
+    if (!u.visible) return;
+    if (value > 0.995) {
+      if (u.ghosts) {
+        for (let [mesh, original, ghost] of u.ghosts) {
+          mesh.material = original;
+          ghost.dispose();
+        }
+        u.ghosts = null;
+      }
+      return;
+    }
+    if (!u.ghosts) {
+      u.ghosts = [];
+      u.traverseVisible((mesh) => {
+        if (!mesh.isMesh) return;
+        const original = mesh.material,
+          ghost = original.clone();
+        ghost.transparent = true;
+        ghost.depthWrite = false;
+        mesh.material = ghost;
+        u.ghosts.push([mesh, original, ghost]);
+      });
+    }
+    for (let [mesh, original, ghost] of u.ghosts)
+      ghost.opacity = original.opacity * value;
+  }
   async function move(m) {
-    select(null);
+    letters.hide();
+    ring.visible = false;
     let u = units[m.from],
       a = pos(m.from),
       b = pos(m.to),
       d = a.distanceTo(b),
       target = units[m.flags.includes("e") ? m.to[0] + m.from[1] : m.to];
+    u.awaken?.();
+    target?.awaken?.();
     if (!target) {
       const castle = m.flags.includes("k") || m.flags.includes("q"),
         short = m.to[0] === "g",
         rook = units[(short ? "h" : "a") + m.from[1]];
+      if (castle) rook.awaken?.();
       await run(0.51 + d * 0.178, (t) => {
         let f = ease((t - 0.1) / 0.8);
         u.position.lerpVectors(a, b, f);
@@ -453,6 +511,14 @@ export function stage(host, opt, input) {
       });
       return;
     }
+    if (!low) {
+      const swap = (old, square) => {
+        people.remove(old);
+        return unit(old.typeId, old.color, square, true);
+      };
+      u = swap(u, m.from);
+      target = swap(target, m.flags.includes("e") ? m.to[0] + m.from[1] : m.to);
+    }
     combat(true);
     const reduced = globalThis.matchMedia?.(
       "(prefers-reduced-motion: reduce)",
@@ -462,12 +528,12 @@ export function stage(host, opt, input) {
       side = V(dir.z, 0, -dir.x),
       yaw = Math.atan2(dir.x, dir.z);
     const [opening, defense, finish, shot] = fights[m.piece + m.captured],
-      reach = m.piece === "n" ? 1.01 : 0.82,
+      reach = m.piece === "n" ? 1.01 : 0.89,
       stop = c.clone().addScaledVector(dir, -reach);
     let hits = 0,
       broken = false;
-    await run(4.55, (t, dt) => {
-      let f = ease(t / 0.28),
+    await run(5.65, (t, dt) => {
+      let f = smooth((t - 0.026) / 0.27),
         end = ease((t - 0.73) / 0.23),
         hit = pulse(t, 0.244, 0.365, 0.48),
         retort = pulse(t, 0.31, 0.43, 0.551),
@@ -477,16 +543,27 @@ export function stage(host, opt, input) {
         .lerpVectors(a, stop, f)
         .addScaledVector(dir, 0.11 * hit + 0.155 * kill - 0.108 * retort)
         .lerp(b, end);
-      if (t < 0.28) walk(u, f, d);
+      if (t < 0.296) walk(u, f, Math.max(0.1, d - reach));
       else if (t < 0.73) {
         u.position.y = 0;
-        u.leg1.rotation.x = u["leg-1"].rotation.x = 0;
+        u.spine.position.y = u.rest;
+        if (!u.mount)
+          u.leg1.rotation.x =
+            u["leg-1"].rotation.x =
+            u.calf1.rotation.x =
+            u["calf-1"].rotation.x =
+              0;
         for (let i = 0; i < 4; i++)
           if (u["hoof" + i]) u["hoof" + i].rotation.x = 0;
       } else if (t > 0.73) walk(u, end, 1);
-      u.rotation.y = yaw + (u.home - yaw) * ease((t - 0.84) / 0.15);
-      target.rotation.y = yaw + pi;
-      if (t > 0.21 && t < 0.8)
+      u.rotation.y =
+        u.home +
+        shortest(u.home, yaw) *
+          smooth(t / 0.18) *
+          (1 - smooth((t - 0.794) / 0.193));
+      target.rotation.y =
+        target.home + shortest(target.home, yaw + pi) * smooth(t / 0.225);
+      if (t >= 0.22 && t < 0.82)
         strike(
           u,
           t < 0.44 ? opening : finish,
@@ -515,71 +592,69 @@ export function stage(host, opt, input) {
         sound("break", c.x / 5);
         shatter(target, dir);
       }
+      if (t >= 0.82) {
+        u.spine.rotation.x = u.spine.rotation.z = u.head.rotation.y = 0;
+        u.blade.rotation.x = 0.87;
+        u.fore1.rotation.x = -0.59;
+        u.arm1.rotation.y = u.arm1.rotation.z = 0;
+        u["fore-1"].rotation.x = -0.24;
+      }
       if (broken) fall(dt, ease((t - 0.83) / 0.15));
-      let mid = u.position.clone().lerp(c, 0.5);
-      mid.y = m.piece === "p" && m.captured === "p" ? 0.455 : 0.695;
-      let wide = t < 0.265,
-        close = t > 0.495 && t < 0.768;
-      let lens = wide
-        ? 3.7 + u.position.distanceTo(c) * 0.87
-        : close
-          ? 2.49
-          : 3.0;
-      let camPos = mid
-        .clone()
-        .addScaledVector(side, lens)
-        .addScaledVector(
-          dir,
-          wide ? -1.14 : close ? 0.53 - Number(shot) * 0.24 : 1.08,
-        );
-      camPos.y = wide
-        ? 2.13
-        : close
-          ? 0.68 + 0.09 * Number(shot)
-          : 1.31 - 0.12 * Number(shot);
-      if (reduced) {
-        camPos.copy(mid).addScaledVector(side, 4.4);
-        camPos.y = 2.5;
-      }
-      cam.fov = 39;
-      camPos
-        .sub(mid)
-        .multiplyScalar(Math.max(1, 1.14 / cam.aspect))
-        .add(mid);
-      cam.position.copy(camPos);
-      cam.lookAt(mid);
-      cam.updateProjectionMatrix();
-      for (let other of people.children)
+
+      const zoom = tracking(cam, {
+        angle,
+        distance,
+        attacker: u,
+        point: c,
+        dir,
+        t,
+        shot: +shot,
+        reduced,
+        tall: m.piece === "k" || m.captured === "q" || m.piece === "q",
+      });
+      // Fade occluding bystanders on the way in. Keep distant silhouettes on the stage.
+      const viewAxis = cam.position.clone().sub(c).setY(0).normalize();
+      const tangent = V(viewAxis.z, 0, -viewAxis.x);
+      fill.intensity = 5.1 * zoom;
+      edgeLight.intensity = 10.8 * zoom;
+      fill.position
+        .copy(c)
+        .addScaledVector(viewAxis, 1.7)
+        .addScaledVector(tangent, -0.9);
+      fill.position.y = 1.94;
+      edgeLight.position
+        .copy(c)
+        .addScaledVector(viewAxis, -1.25)
+        .addScaledVector(tangent, 0.39);
+      edgeLight.position.y = 1.68;
+      for (const other of people.children)
         if (other !== u && other !== target) {
-          let offset = other.position.clone().sub(mid);
-          other.visible =
-            t > 0.92 ||
-            ((offset.dot(side) < 0.33 || Math.abs(offset.dot(dir)) > 1.9) &&
-              (!low || offset.length() < 3.4));
+          const offset = other.position
+            .clone()
+            .sub(c)
+            .addScaledVector(dir, 0.45);
+          const near =
+            ease((offset.dot(viewAxis) - 0.18) / 0.38) *
+            (1 - ease((Math.abs(offset.dot(tangent)) - 1.15) / 0.85));
+          const fade = Math.max(near, low && offset.length() > 4 ? 1 : 0);
+          const opacity = 1 - smooth((zoom - 0.25) / 0.71) * fade;
+          veil(other, opacity);
         }
-      if (t > 0.91 && !reduced) {
-        let start = cam.position.clone(),
-          q = cam.quaternion.clone();
-        overview();
-        let k = ease((t - 0.91) / 0.09);
-        cam.position.lerp(start, 1 - k);
-        cam.quaternion.slerp(q, 1 - k);
-        cam.fov = 39 - 12 * k;
-        cam.updateProjectionMatrix();
-      }
     });
     overview();
     combat(false);
     sweep(rubble);
   }
   async function defeat(color) {
+    letters.hide();
     let army = people.children.filter((u) => u.color === color),
       king = army.find((u) => u.typeId === "k");
     combat(true);
+    king.awaken?.();
     await run(3.65, (t, dt) => {
       let k = ease(t / 0.32);
       king.spine.rotation.x = 0.76 * k;
-      king.spine.position.y = 0.53 - 0.19 * k;
+      king.spine.position.y = king.rest - 0.25 * k;
       king.leg1.rotation.x = -1.2 * k;
       king.blade.rotation.x = 1.99 * k;
       for (let u of army)
@@ -603,15 +678,18 @@ export function stage(host, opt, input) {
     rubble,
     cam,
     size,
+    labels: () => letters.layout(units),
     sync,
     select,
     move,
     defeat,
     flip: async () => {
+      letters.hide();
       let a = angle;
       await run(0.84, (t) => overview(a + pi * ease(t)));
       angle = a ? 0 : pi;
       overview();
+      letters.show(units);
       draw();
     },
   };

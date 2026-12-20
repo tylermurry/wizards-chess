@@ -4,3 +4,4 @@ Third-party licenses for Three.js, chess.js, Cinzel and EB Garamond are in licen
 Stockfish.js 17.1 lite single (npm stockfish@17.1.0) by Nathan Rugg and contributors, based on Stockfish by Tord Romstad, Marco Costalba, Joona Kiiski, Gary Linscott and contributors.
 GPLv3 license in Stockfish.txt. Upstream source and build instructions https://github.com/nmrugg/stockfish.js
 Original package https://registry.npmjs.org/stockfish/-/stockfish-17.1.0.tgz
+Second edition. The six armor studies and warhorse study were generated for Wizards Chess, with the menu king as the reference. Original lofted meshes, articulated poses, texture projection and camera paths.

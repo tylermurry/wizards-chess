@@ -6,7 +6,7 @@
   "scripts": {
     "test": "node test.mjs",
     "build": "esbuild app.js --bundle --minify --outfile=dist/game.js",
-    "dev": "python3 -m http.server 8080 --bind 127.0.0.1 --directory dist"
+    "dev": "node dev.mjs"
   },
   "keywords": [],
   "author": "",
@@ -21,6 +21,7 @@
     "three": "^0.180.0"
   },
   "devDependencies": {
-    "prettier": "^3.10.3"
+    "prettier": "^3.10.3",
+    "sharp": "^0.34.3"
   }
 }
