@@ -1,163 +1,202 @@
+// All audio runs on the Web Audio clock. Screen events trigger the martial accents.
+const clips =
+  "check select error step0 step1 step2 chain grind blade haft maul hammer shield parry depth rupture crack scree gallop breath siege0 siege1 siege2 crown embers vault".split(
+    " ",
+  );
+const bank = new Map();
 let ctx,
+  ready,
   music,
   fx,
   master,
-  noise,
-  room,
-  tick = 0;
-export let fight = false;
+  bed,
+  accent,
+  count = 0,
+  lastBreak = -10;
+const random = () => 0.93 + Math.random() * 0.14;
+function fade(node, value, duration = 0.018) {
+  const t = ctx.currentTime;
+  node.gain.cancelScheduledValues(t);
+  node.gain.setTargetAtTime(value, t, duration);
+}
 export function mix(o) {
   if (!ctx) return;
-  music.gain.value = o.music / 100;
-  fx.gain.value = o.effects / 100;
-  master.gain.value = o.mute ? 0 : 0.72;
+  fade(music, o.music / 100);
+  fade(fx, o.effects / 100);
+  fade(master, o.mute ? 0 : 0.87);
+}
+function play(name, bus, volume, pan = 0, rate = 1, delay = 0, loop = false) {
+  if (!ctx || !bank.has(name)) return;
+  const src = ctx.createBufferSource(),
+    amp = ctx.createGain(),
+    p = ctx.createStereoPanner();
+  src.buffer = bank.get(name);
+  src.loop = loop;
+  src.playbackRate.value = rate;
+  p.pan.value = Math.max(-1, Math.min(1, pan));
+  amp.gain.value = volume;
+  src.connect(amp).connect(p).connect(bus);
+  src.start(ctx.currentTime + delay);
+  return { amp, src };
 }
 export function unlock(o) {
   if (ctx) {
-    ctx.resume();
+    if (ctx.state !== "running") ctx.resume().catch(() => {});
     return;
   }
   if (!window.AudioContext) return;
-  ctx = new AudioContext();
+  try {
+    ctx = new AudioContext({ latencyHint: "interactive" });
+  } catch {
+    return;
+  }
   music = ctx.createGain();
   fx = ctx.createGain();
+  bed = ctx.createGain();
   master = ctx.createGain();
-  const limit = ctx.createDynamicsCompressor();
-  master.connect(limit).connect(ctx.destination);
+  const limiter = ctx.createDynamicsCompressor();
+  Object.assign(limiter.threshold, { value: -8 });
+  limiter.knee.value = 8;
+  limiter.ratio.value = 12;
+  limiter.attack.value = 0.002;
+  limiter.release.value = 0.19;
+  bed.connect(music);
   music.connect(master);
   fx.connect(master);
-  function random(len, d) {
-    let b = ctx.createBuffer(1, ctx.sampleRate * len, ctx.sampleRate),
-      samples = b.getChannelData(0);
-    for (let i = 0; i < samples.length; i++)
-      samples[i] = (Math.random() * 2 - 1) * (1 - i / samples.length) ** d;
-    return b;
-  }
-  noise = random(2, 0);
-  room = ctx.createConvolver();
-  room.buffer = random(3, 3.4);
-  const wet = ctx.createGain();
-  wet.gain.value = 0.28;
-  room.connect(wet).connect(master);
-  music.connect(room);
-  fx.connect(room);
+  master.connect(limiter).connect(ctx.destination);
   mix(o);
-  score();
-  setInterval(score, 700);
+  ctx.resume().catch(() => {});
+  document.addEventListener("visibilitychange", () => {
+    (document.hidden ? ctx.suspend() : ctx.resume()).catch(() => {});
+  });
+  ready = Promise.allSettled(
+    clips.map(async (name) => {
+      const response = await fetch("sound/" + name + ".mp3", {
+        signal: globalThis.AbortSignal?.timeout?.(14000),
+      });
+      if (!response.ok) throw Error(name);
+      const buffer = await ctx.decodeAudioData(await response.arrayBuffer());
+      bank.set(name, buffer);
+      if (name === "vault") play(name, bed, 0.68, 0, 1, 0, true);
+      if (name === "embers") play(name, fx, 0.26, 0, 1, 0, true);
+    }),
+  ).then((results) => {
+    if (location.hostname === "127.0.0.1")
+      console.info("Sound library", bank.size, "of", clips.length, "decoded");
+    for (let r of results)
+      if (r.status === "rejected") console.warn("Audio unavailable", r.reason);
+  });
 }
-function note(
-  f,
-  d,
-  v,
-  bus,
-  delay = 0,
-  attack = 0.008,
-  kind = "sine",
-  end = f,
-  pan = 0,
-) {
-  let t = ctx.currentTime + delay,
-    g = ctx.createGain(),
-    n = kind === "noise" ? ctx.createBufferSource() : ctx.createOscillator(),
-    filter = ctx.createBiquadFilter(),
-    p = ctx.createStereoPanner();
-  p.pan.value = pan;
-  if (kind === "noise") {
-    n.buffer = noise;
-    filter.type = "bandpass";
-    filter.frequency.value = f;
-  } else {
-    n.type = kind;
-    n.frequency.setValueAtTime(f, t);
-    n.frequency.exponentialRampToValueAtTime(end, t + d);
-    filter.frequency.value = 830;
-  }
-  g.gain.setValueAtTime(0.00001, t);
-  g.gain.exponentialRampToValueAtTime(v, t + attack);
-  g.gain.exponentialRampToValueAtTime(0.00001, t + d);
-  n.connect(filter).connect(g).connect(p).connect(bus);
-  n.start(t);
-  n.stop(t + d);
+export function preload() {
+  return ready || Promise.resolve();
 }
-function score() {
-  if (ctx.state === "suspended") return;
-  const root = [73.42, 58.27, 65.41, 55][Math.floor(tick / 8) % 4];
-  if (tick % 8 === 0)
-    for (let r of [1, 1.005, 1.5, 2, 3])
-      note(root * r, 9, 0.093, music, 0, 2, "triangle");
-  if (tick % 4 === 2)
-    note(
-      [293.66, 349.23, 329.63, 220, 261.63, 196, 220, 277.18][
-        Math.floor(tick / 4) % 8
-      ],
-      4,
-      0.074,
-      music,
-      0,
-      0.39,
-    );
-  if (fight) {
-    for (let i = 0; i < 3; i++)
-      note(
-        root * (i === 1 ? 3 : 2),
-        0.52,
-        0.149,
-        music,
-        i * 0.175,
-        0.05,
-        "sawtooth",
-      );
-    note(112, 0.67, 0.39, music, 0, 0.01, "sine", 43);
-  }
-  note(2300, 0.17, 0.026, fx, Math.random() * 0.6, 0.01, "noise");
-  tick++;
+function stopAccent() {
+  if (!accent) return;
+  fade(accent.amp, 0, 0.13);
+  accent.src.stop(ctx.currentTime + 0.72);
+  accent = null;
 }
-export function combat(v) {
-  fight = v;
-}
-export function sound(type, pan = 0) {
+export function combat(on, type = "k") {
   if (!ctx) return;
-  let tone = (f, d, v, kind = "sine", end = f, delay = 0, a = 0.005) =>
-    note(f, d, v, fx, delay, a, kind, end, pan);
-  if (type === "select" || type === "error") {
-    tone(type === "select" ? 440 : 96, 0.36, 0.15, "triangle");
-    tone(830, 0.12, 0.14, "noise");
-    return;
-  }
-  if (type === "swing") {
-    tone(630, 0.45, 0.83, "noise", 0, 0, 0.17);
-    return;
-  }
-  if (type === "clash") {
-    for (let f of [523, 782, 1461, 2207]) tone(f, 1.4, 0.087);
-    tone(2300, 0.5, 0.82, "noise");
-    return;
-  }
-  if (type === "end") {
-    for (let i = 0; i < 4; i++)
-      tone(
-        [146.83, 220, 293.66, 349.23][i],
-        4,
-        0.21,
-        "triangle",
-        undefined,
-        i * 0.24,
-        0.15,
-      );
-    return;
-  }
-  const big = type === "break",
-    v = big ? 1 : 0.46;
-  tone(big ? 152 : 118, big ? 1.7 : 0.43, v, "sine", 38);
-  tone(310, big ? 1.8 : 0.4, v, "noise");
-  tone(1300, 0.25, v * 0.54, "noise");
-  for (let i = 0; i < (big ? 34 : 5); i++)
-    tone(
-      440 + Math.random() * 3000,
-      0.15 + Math.random() * 0.25,
-      v * 0.25,
-      "noise",
-      0,
-      Math.random() ** 2 * (big ? 1.2 : 0.13),
+  fade(bed, on ? 0.1 : 1, on ? 0.12 : 0.51);
+  stopAccent();
+  if (on) {
+    accent = play(
+      "siege" + { p: 0, k: 0, n: 1, r: 1, q: 2, b: 2 }[type],
+      music,
+      1.14,
     );
+    play("depth", fx, 0.6, 0, 0.88);
+    play("grind", fx, 0.65, 0, random());
+  }
+}
+export function checkCue(game) {
+  if (!game.inCheck() || game.isGameOver()) return false;
+  sound("check");
+  return true;
+}
+export function sound(type, pan = 0, unit = "p") {
+  if (!ctx) return;
+  const hit = (n, l = 1, r = random(), d = 0, p = pan) =>
+    play(n, fx, l, p, r, d);
+  const steel =
+    unit === "r" ? "maul" : unit === "p" || unit === "b" ? "haft" : "blade";
+  switch (type) {
+    case "check": {
+      if (location.hostname === "127.0.0.1")
+        console.info(
+          "Check warning",
+          bank.has("check") ? "loaded" : "fallback",
+        );
+      if (bank.has("check")) hit("check", 1.12, 1);
+      else
+        for (const [v, d] of [
+          [293.66, 0],
+          [466.16, 0.238],
+        ]) {
+          let n = ctx.createOscillator(),
+            env = ctx.createGain();
+          n.frequency.value = v;
+          let t = ctx.currentTime + d;
+          env.gain.setValueAtTime(0.23, t);
+          env.gain.exponentialRampToValueAtTime(0.0001, t + 1.5);
+          n.connect(env).connect(fx);
+          n.start(t);
+          n.stop(t + 1.5);
+        }
+      fade(bed, 0.21, 0.035);
+      bed.gain.setTargetAtTime(1, ctx.currentTime + 1.2, 0.37);
+      break;
+    }
+    case "step":
+      hit(
+        unit === "n" ? "gallop" : "step" + (count++ % 3),
+        unit === "n" ? 0.58 : 0.69,
+        random() * (unit === "r" ? 0.76 : 1),
+      );
+      break;
+    case "select":
+      hit(type, 0.49);
+      break;
+    case "error":
+      hit(type, 0.62);
+      break;
+    case "wake":
+      hit("chain", 0.39);
+      hit("grind", 0.27, 1.44);
+      break;
+    case "swing":
+      hit(steel, 0.81, unit === "r" ? 0.93 : 1.04);
+      break;
+    case "clash":
+      hit(unit === "r" ? "hammer" : unit === "p" ? "shield" : "parry", 1.04);
+      hit("chain", 0.42, 1.25, 0.062, -pan);
+      break;
+    case "riposte":
+      hit("parry", 0.66, 1.22);
+      hit("step2", 0.46, 0.84, 0.045);
+      break;
+    case "swell":
+      hit("breath", 0.71, 1);
+      break;
+    case "crack":
+      hit("crack", 0.95);
+      hit("hammer", 0.72, 0.8);
+      break;
+    case "break": {
+      const mass = ctx.currentTime - lastBreak < 0.28;
+      lastBreak = ctx.currentTime;
+      if (!mass) {
+        hit("depth", 0.82, 0.93);
+        hit("rupture", 1.21, unit === "r" ? 0.81 : random());
+        hit("scree", 0.93, random(), 0.13, -pan * 0.6);
+      } else hit("crack", 0.29, random());
+      break;
+    }
+    case "end":
+      play("crown", music, 1);
+      fade(bed, 0.15);
+      bed.gain.setTargetAtTime(1, ctx.currentTime + 7, 1);
+      break;
+  }
 }

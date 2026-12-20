@@ -1,7 +1,7 @@
 import { prepare } from "./army.js";
 import { Chess } from "chess.js";
 import { stage } from "./stage.js";
-import { sound, mix, unlock } from "./audio.js";
+import { sound, mix, unlock, preload, checkCue } from "./audio.js";
 import { fights } from "./duels.js";
 const $ = (s) => document.getElementById(s),
   panel = $("panel"),
@@ -305,6 +305,7 @@ function start(snapshot) {
         await prepare(
           (n) => (hud.textContent = "Carving the armies · " + n + " / 7"),
         );
+        await preload();
         view ??= stage($("world"), opts, click);
         view.sync(game.board(), flip());
       } catch (e) {
@@ -451,11 +452,14 @@ async function commit(from, to, promotion) {
   selected = null;
   msg("");
   hud.textContent = m.san;
+  document.body.classList.toggle("dueling", !!m.captured);
   await view.move(m);
+  document.body.classList.remove("dueling");
   view.sync(
     game.board(),
     computer ? flip() : opts.orientation === "Rotate" && m.color === "b",
   );
+  checkCue(game);
   if (game.isGameOver()) {
     checkpoint();
     panel.close();
@@ -518,7 +522,7 @@ if (
       home.hidden = true;
       $("world").hidden = false;
       state = "duel";
-      await prepare();
+      await Promise.all([prepare(), preload()]);
       view ??= stage($("world"), opts, click);
       let color = opts.color === "Black" ? "b" : "w",
         to = opts.arena === "Corner" ? "a8" : "e5",

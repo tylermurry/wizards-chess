@@ -17,7 +17,7 @@ chess.js 1.4 is authoritative for turn, check, mate, stalemate, legal moves, pro
 - app.js owns the DOM, state machine, chess event sequencing and single-threaded Stockfish Worker lifecycle. Engine uses UCI_LimitStrength and approximate Elo 1320–3190 with a 600 ms search budget.
 - stage.js builds the physically shaded checkerboard, procedural veining and bump maps, lights, perspective camera, picking, movement and surrender. The chamber is an illustrated backdrop. It has no walkable geometry.
 - army.js generates all six original rigid-jointed sculptures with merged armor, weapons, plinths and mounts. No external models. duels.js holds the ordered scripts. fracture.js groups triangles from a posed unit, preserving surface detail, with simplified solid interiors and ballistic debris.
-- audio.js generates music, adaptive layers, effects and reverb with Web Audio. No audio samples. dist/king.webp and hall.webp are original generated artwork produced for this game. The title portrait is separate from the real-time king.
+- audio.js mixes stereo effects and music with Web Audio. dist/king.webp and hall.webp are original generated artwork produced for this game. The title portrait is separate from the real-time king.
 - Three.js 0.180 (MIT), chess.js 1.4 (BSD-2-Clause), Cinzel and EB Garamond via Fontsource (OFL). See dist/licenses.txt. Stockfish.js 17.1 lite single worker and WASM distributed unmodified from npm stockfish 17.1.0 (GPLv3). See dist/Stockfish.txt and dist/credits.txt.
 
 ## Preview captures
@@ -43,8 +43,14 @@ Art limitations include stylized segmented bodies, sliding bases, approximated c
 
 ## Second edition • December 19
 
-Piece letters default to Normal. Use Settings to choose Off, Normal or Large. The overlay maps P, N, B, R, Q and K to occupied squares, follows the camera orientation, and hides during action. The updated combat camera follows a continuous orbit with smooth acceleration and deceleration over a 5.65 second timeline. It takes approximately 1.5 seconds to descend and 1.56 seconds to return. Reduced motion reduces the orbit and push.
+Piece letters default to Normal. Use Settings to choose Off, Normal or Large. The overlay maps P, N, B, R, Q and K to occupied squares, follows the camera orientation, and hides during action. The second edition combat camera follows a continuous orbit with smooth acceleration and deceleration over a 5.65 second timeline. It takes approximately 1.5 seconds to descend and 1.56 seconds to return. Reduced motion reduces the orbit and push.
 
 The previous geometry was replaced. The original generated character studies in art/ show front, side and back views. Run `node bake.mjs` to regenerate dist/stone/ from the studies. patterns.js defines three-dimensional section curves for body parts, horse anatomy, armor and garments. army.js lofts the surfaces, fits UVs, builds joint and weapon hierarchies and batches motionless geometry. The two active fighters receive denser geometry and material relief when High or full Auto is active. The costumes are rigid parts with projected detail. Capes can stretch and overlap, hands and swords can intersect, and individual facial features and hair are largely texture detail. These assets do not have the sculpt detail, deformation or paired motion capture of a studio production.
 
 Additional QA passed 180 simulated fights and 64 sampled camera paths with orientation continuity and matching overview endpoints. Browser tests covered the three label options, restored game, phone-size e4 d5 exd5, and gallery duels including a crowded king against queen. Renderer diagnostics count simulation time with capped deltas, not real wall time. The remote preview produced 31 frames in one mobile-width duel and 16 in a crowded High duel, well short of the target. The physical device frame rate is unverified.
+
+## Third edition
+
+direction.js directs the 5.85 second capture with edits on the parry, wind-up and release. Reduced motion retains a continuous shot. impact.js adds heated cracks, sparks and dust. focus.js adds depth blur at full quality. The figures still use procedural animation with approximate weapon contact. Performance depends on WebGL hardware.
+
+The 26 MP3 files ship with the game. To regenerate them offline run python score.py and python foley.py with NumPy, SciPy, ffmpeg, libfluidsynth.so.3 and TimGM6mb installed. The music bus carries the ambient score, three battle variations and the victory theme. Effects include the two-note check cue. Checkmate has a separate finish.

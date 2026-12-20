@@ -132,52 +132,91 @@ console.log(
 );
 
 // Test both sides of every camera move, especially the opening and closing frames.
-const { tracking } = await import("./camera.js");
+const { direct } = await import("./direction.js");
+const { checkCue } = await import("./audio.js");
+const checkGame = new Chess();
+for (const move of [
+  "e4",
+  "d5",
+  "Bb5+",
+  "c6",
+  "d3",
+  "Qa5+",
+  "Nc3",
+  "Qxc3+",
+  "bxc3",
+]) {
+  checkGame.move(move);
+  assert.equal(checkCue(checkGame), move.endsWith("+"));
+}
+checkGame.reset();
+for (const move of ["f3", "e5", "g4", "Qh4#"]) {
+  checkGame.move(move);
+  assert.equal(checkCue(checkGame), false);
+}
+
 const T = await import("three");
-for (let angle of [0, Math.PI])
-  for (let aspect of [0.46, 1.5])
-    for (let reduced of [true, false])
-      for (let i = 0; i < 8; i++) {
-        const distance = Math.max(20.35, 19.1 / aspect + 2.45);
-        const camera = new T.PerspectiveCamera(27, aspect, 0.05, 100);
-        const home = new T.Vector3(
-          Math.sin(angle) * distance * 0.525,
-          distance * 0.851,
-          Math.cos(angle) * distance * 0.525,
-        );
-        const point = new T.Vector3(3.5, 0, -3.5),
-          dir = new T.Vector3(
-            Math.sin((i * Math.PI) / 4),
-            0,
-            Math.cos((i * Math.PI) / 4),
+for (let shot = 1; shot <= 5; shot++)
+  for (let angle of [0, Math.PI])
+    for (let aspect of [0.46, 1.5])
+      for (let reduced of [true, false])
+        for (let i = 0; i < 8; i++) {
+          const distance = Math.max(20.35, 19.1 / aspect + 2.45);
+          const camera = new T.PerspectiveCamera(27, aspect, 0.05, 100);
+          const home = new T.Vector3(
+            Math.sin(angle) * distance * 0.525,
+            distance * 0.851,
+            Math.cos(angle) * distance * 0.525,
           );
-        const attacker = { position: point.clone().sub(dir) };
-        let prev;
-        for (let j = 0; j <= 340; j++) {
-          const t = j / 340;
-          tracking(camera, {
-            angle,
-            distance,
-            attacker,
-            point,
-            dir,
-            t,
-            shot: 3,
-            reduced,
-            tall: true,
-          });
-          if (j === 0 || j === 340) {
-            assert(camera.position.distanceTo(home) < 1e-6);
-            assert(Math.abs(camera.fov - 27) < 1e-5);
+          const point = new T.Vector3(3.5, 0, -3.5),
+            dir = new T.Vector3(
+              Math.sin((i * Math.PI) / 4),
+              0,
+              Math.cos((i * Math.PI) / 4),
+            );
+          const attacker = { position: point.clone().sub(dir) };
+          let prev;
+          for (let j = 0; j <= 340; j++) {
+            const t = j / 340;
+            direct(camera, {
+              angle,
+              distance,
+              attacker,
+              point,
+              dir,
+              t,
+              shot,
+              victim: "q",
+              reduced,
+              tall: true,
+            });
+            if (j === 0 || j === 340) {
+              assert(camera.position.distanceTo(home) < 1e-6);
+              assert(Math.abs(camera.fov - 27) < 1e-5);
+            }
+            if (prev) {
+              const cut =
+                !reduced &&
+                [0.344, 0.485, 0.64].some((c) => t >= c && (j - 1) / 340 < c);
+              assert(Number.isFinite(prev.angleTo(camera.quaternion)));
+              if (!cut)
+                assert(
+                  prev.angleTo(camera.quaternion) < 0.16,
+                  JSON.stringify({
+                    angle,
+                    i,
+                    shot,
+                    t,
+                    aspect,
+                    delta: prev.angleTo(camera.quaternion),
+                  }),
+                );
+              if (j === 1 || j === 340)
+                assert(prev.angleTo(camera.quaternion) < 0.001);
+            }
+            prev = camera.quaternion.clone();
           }
-          if (prev) {
-            assert(prev.angleTo(camera.quaternion) < 0.09);
-            if (j === 1 || j === 340)
-              assert(prev.angleTo(camera.quaternion) < 0.001);
-          }
-          prev = camera.quaternion.clone();
         }
-      }
 console.log(
-  "64 camera routes passed continuous orientation and exact return checks",
+  "320 camera routes passed between-cut orientation and exact return checks",
 );

@@ -475,3 +475,56 @@ header,
 #world {
   isolation: isolate;
 }
+header,
+#feedback {
+  transition: opacity 0.32s ease;
+}
+.dueling header,
+.dueling #feedback {
+  opacity: 0;
+  pointer-events: none;
+}
+.dueling header button {
+  pointer-events: none;
+}
+#world.combat:before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(#02050933, #00091388),
+    url(hall.webp) center/cover;
+  filter: blur(5px);
+  transform: scale(1.06);
+  opacity: var(--cinema, 0);
+}
+#world.combat:after {
+  animation: none;
+  mix-blend-mode: normal;
+  opacity: var(--cinema, 0);
+  background:
+    radial-gradient(
+      ellipse at center,
+      transparent 34%,
+      #07080c33 65%,
+      #030407bb 104%
+    ),
+    linear-gradient(
+      180deg,
+      #030405 0 6.5%,
+      transparent 6.6% 93.4%,
+      #030405 93.5% 100%
+    );
+}
+@media (max-aspect-ratio: 1/1) {
+  #world.combat:after {
+    background:
+      radial-gradient(ellipse at center, transparent 30%, #020305ad 105%),
+      linear-gradient(
+        180deg,
+        #030405 0 9%,
+        transparent 9.1% 90.9%,
+        #030405 91% 100%
+      );
+  }
+}

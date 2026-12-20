@@ -5,3 +5,4 @@ Stockfish.js 17.1 lite single (npm stockfish@17.1.0) by Nathan Rugg and contribu
 GPLv3 license in Stockfish.txt. Upstream source and build instructions https://github.com/nmrugg/stockfish.js
 Original package https://registry.npmjs.org/stockfish/-/stockfish-17.1.0.tgz
 Second edition. The six armor studies and warhorse study were generated for Wizards Chess, with the menu king as the reference. Original lofted meshes, articulated poses, texture projection and camera paths.
+Third edition. Original music rendered with FluidSynth and TimGM6mb by Tim Brechbill and David Bolton. The soundfont is not bundled. Original stereo effects created for Wizards Chess.

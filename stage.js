@@ -1,4 +1,7 @@
-import { tracking, shortest, smooth } from "./camera.js";
+import { direct, duelPose, beat } from "./direction.js";
+import { lens } from "./focus.js";
+import { effects, fissures } from "./impact.js";
+import { shortest, smooth } from "./camera.js";
 import { lettering } from "./lettering.js";
 import { splitStatue, sweep } from "./fracture.js";
 import * as T from "three";
@@ -59,6 +62,10 @@ export function stage(host, opt, input) {
     ray = new T.Raycaster(),
     floor = new T.Plane(V(0, 1, 0), 0);
   host.append(r.domElement);
+  const film = lens(r),
+    fx = effects(scene);
+  let zoomLevel = 0,
+    focusDepth = 3;
   const letters = lettering(host, opt, cam);
   r.domElement.setAttribute(
     "aria-label",
@@ -247,7 +254,10 @@ export function stage(host, opt, input) {
     draw();
   }
   function draw() {
-    if (!lost) r.render(scene, cam);
+    if (lost) return;
+    if (zoomLevel > 0.015 && !low && r.setRenderTarget)
+      film(scene, cam, zoomLevel, focusDepth);
+    else r.render(scene, cam);
   }
   window.addEventListener("resize", size);
   r.domElement.addEventListener("webglcontextlost", (e) => {
@@ -387,7 +397,7 @@ export function stage(host, opt, input) {
       m.rotation.z += m.v.x * dt * 6;
       m.rotation.x += m.v.z * dt * 5;
       if (m.material === dust) m.scale.multiplyScalar(1 + dt * 1.46);
-      m.scale.multiplyScalar(1 - k);
+      m.scale.multiplyScalar(Math.pow(1 - k, dt * 60));
     }
   }
   function run(seconds, fn) {
@@ -401,7 +411,7 @@ export function stage(host, opt, input) {
           : Math.min(0.4, Math.max(0, (now - last) / 1000));
         last = now;
         elapsed += dt;
-        fn(clamp(elapsed / seconds), Math.min(0.08, dt));
+        fn(clamp(elapsed / seconds), Math.min(0.11, dt));
         draw();
         frames++;
         if (frames === 3 && elapsed > 0.32 && opt.quality === "Auto" && !low)
@@ -443,7 +453,8 @@ export function stage(host, opt, input) {
     }
     if (t > 0 && u.step !== Math.floor(t * n)) {
       u.step = Math.floor(t * n);
-      sound("step", u.position.x / 5);
+      if (!u.mount || u.step % 2 === 0)
+        sound("step", u.position.x / 5, u.typeId);
     }
   }
   function veil(u, value) {
@@ -485,6 +496,7 @@ export function stage(host, opt, input) {
     u.awaken?.();
     target?.awaken?.();
     if (!target) {
+      sound("wake", u.position.x / 6, u.typeId);
       const castle = m.flags.includes("k") || m.flags.includes("q"),
         short = m.to[0] === "g",
         rook = units[(short ? "h" : "a") + m.from[1]];
@@ -519,7 +531,7 @@ export function stage(host, opt, input) {
       u = swap(u, m.from);
       target = swap(target, m.flags.includes("e") ? m.to[0] + m.from[1] : m.to);
     }
-    combat(true);
+    combat(true, u.typeId);
     const reduced = globalThis.matchMedia?.(
       "(prefers-reduced-motion: reduce)",
     ).matches;
@@ -530,20 +542,37 @@ export function stage(host, opt, input) {
     const [opening, defense, finish, shot] = fights[m.piece + m.captured],
       reach = m.piece === "n" ? 1.01 : 0.89,
       stop = c.clone().addScaledVector(dir, -reach);
-    let hits = 0,
+    const fracture = fissures(target);
+    const script = fights[m.piece + m.captured];
+    const screenSign = side.z * Math.cos(angle) < 0 ? -1 : 1;
+    const cues = [
+      [0.09, "wake", -0.35, u.typeId],
+      [0.29, "swing", -0.35, u.typeId],
+      [0.344, "clash", 0, target.typeId],
+      [0.386, "swing", 0.4, target.typeId],
+      [0.44, "riposte", -0.22, u.typeId],
+      [0.463, "swell", 0, u.typeId],
+      [0.544, "swing", -0.28, u.typeId],
+      [0.592, "crack", 0.18, target.typeId],
+      [0.64, "break", 0.26, target.typeId],
+    ];
+    let cue = 0,
       broken = false;
-    await run(5.65, (t, dt) => {
-      let f = smooth((t - 0.026) / 0.27),
-        end = ease((t - 0.73) / 0.23),
-        hit = pulse(t, 0.244, 0.365, 0.48),
-        retort = pulse(t, 0.31, 0.43, 0.551),
-        kill = pulse(t, 0.565, 0.628, 0.81),
-        wind = pulse(t, 0.44, 0.553, 0.625);
+    host.classList?.add("combat");
+    await run(5.85, (t, dt) => {
+      const { block: hit, counter: retort, kill, wind } = beat(t);
+      let f = smooth((t - 0.018) / 0.244),
+        end = smooth((t - 0.75) / 0.219);
       u.position
         .lerpVectors(a, stop, f)
-        .addScaledVector(dir, 0.11 * hit + 0.155 * kill - 0.108 * retort)
+        .addScaledVector(
+          dir,
+          0.085 * hit + 0.151 * kill - 0.137 * retort - 0.078 * wind,
+        )
         .lerp(b, end);
-      if (t < 0.296) walk(u, f, Math.max(0.1, d - reach));
+      if (t < 0.75)
+        u.position.addScaledVector(side, 0.105 * retort - 0.063 * wind);
+      if (t < 0.262) walk(u, f, Math.max(0.1, d - reach));
       else if (t < 0.73) {
         u.position.y = 0;
         u.spine.position.y = u.rest;
@@ -563,45 +592,43 @@ export function stage(host, opt, input) {
           (1 - smooth((t - 0.794) / 0.193));
       target.rotation.y =
         target.home + shortest(target.home, yaw + pi) * smooth(t / 0.225);
-      if (t >= 0.22 && t < 0.82)
-        strike(
-          u,
-          t < 0.44 ? opening : finish,
-          t < 0.44 ? hit : kill,
-          t < 0.44 ? pulse(t, 0.21, 0.27, 0.365) : wind,
-        );
-      strike(target, defense, retort + 0.35 * hit, pulse(t, 0.22, 0.3, 0.36));
       target.position
         .copy(c)
-        .addScaledVector(side, (defense === "slip" ? 0.26 : 0.047) * retort)
-        .addScaledVector(dir, 0.09 * hit - 0.07 * retort);
-      if (hits < 1 && t > 0.3) {
-        sound("swing");
-        hits++;
+        .addScaledVector(side, (defense === "slip" ? 0.235 : 0.065) * retort)
+        .addScaledVector(
+          dir,
+          0.082 * hit - 0.13 * retort + 0.086 * pulse(t, 0.592, 0.64, 0.8),
+        );
+      const { aim, clash } = duelPose(u, target, t, script, dir, side, c);
+      while (cue < cues.length && t >= cues[cue][0]) {
+        const [when, name, x, weapon] = cues[cue++];
+        sound(name, x * screenSign, weapon);
       }
-      if (hits < 2 && t > 0.36) {
-        sound("clash");
-        hits++;
-      }
-      if (hits < 3 && t > 0.54) {
-        sound("swing");
-        hits++;
-      }
-      if (!broken && t >= 0.628) {
+      if (!broken)
+        fracture.update(aim, t < 0.592 ? -1 : ease((t - 0.592) / 0.048) * 1.43);
+      if (!broken && t >= 0.64) {
         broken = true;
-        sound("break", c.x / 5);
+        fracture.dispose();
         shatter(target, dir);
       }
-      if (t >= 0.82) {
+      fx.frame(t, clash, aim, dir, reduced);
+      if (t >= 0.796) {
+        u.head.rotation.x = 0;
+        u["arm-1"].rotation.z = 0;
         u.spine.rotation.x = u.spine.rotation.z = u.head.rotation.y = 0;
         u.blade.rotation.x = 0.87;
         u.fore1.rotation.x = -0.59;
         u.arm1.rotation.y = u.arm1.rotation.z = 0;
         u["fore-1"].rotation.x = -0.24;
       }
-      if (broken) fall(dt, ease((t - 0.83) / 0.15));
+      if (broken)
+        fall(
+          dt * (0.19 + 0.91 * ease((t - 0.658) / 0.084)),
+          ease((t - 0.866) / 0.122),
+        );
 
-      const zoom = tracking(cam, {
+      const zoom = direct(cam, {
+        victim: target.typeId,
         angle,
         distance,
         attacker: u,
@@ -612,11 +639,16 @@ export function stage(host, opt, input) {
         reduced,
         tall: m.piece === "k" || m.captured === "q" || m.piece === "q",
       });
+      zoomLevel = zoom;
+      focusDepth = cam.position.distanceTo(
+        u.position.clone().lerp(c, 0.5).setY(0.77),
+      );
+      host.style?.setProperty("--cinema", zoom.toFixed(3));
       // Fade occluding bystanders on the way in. Keep distant silhouettes on the stage.
       const viewAxis = cam.position.clone().sub(c).setY(0).normalize();
       const tangent = V(viewAxis.z, 0, -viewAxis.x);
-      fill.intensity = 5.1 * zoom;
-      edgeLight.intensity = 10.8 * zoom;
+      fill.intensity = 4.4 * zoom;
+      edgeLight.intensity = 15.5 * zoom;
       fill.position
         .copy(c)
         .addScaledVector(viewAxis, 1.7)
@@ -641,6 +673,9 @@ export function stage(host, opt, input) {
           veil(other, opacity);
         }
     });
+    zoomLevel = 0;
+    host.classList?.remove("combat");
+    fx.clear();
     overview();
     combat(false);
     sweep(rubble);
@@ -649,7 +684,7 @@ export function stage(host, opt, input) {
     letters.hide();
     let army = people.children.filter((u) => u.color === color),
       king = army.find((u) => u.typeId === "k");
-    combat(true);
+    combat(true, "k");
     king.awaken?.();
     await run(3.65, (t, dt) => {
       let k = ease(t / 0.32);
