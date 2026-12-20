@@ -227,3 +227,68 @@ for (let shot = 1; shot <= 5; shot++)
 console.log(
   "320 camera routes passed between-cut orientation and exact return checks",
 );
+
+// Verify that the original posed skin (including weapons and trim) survives
+// partitioning. The only new surface should be the interior of a cut.
+const { sculpt } = await import("./army.js");
+const { splitStatue, fall, sweep } = await import("./fracture.js");
+function areas(root) {
+  const result = new Map(),
+    tri = new T.Triangle();
+  root.updateMatrixWorld(true);
+  root.traverseVisible((m) => {
+    if (!m.isMesh) return;
+    const g = m.geometry,
+      idx = g.index,
+      p = g.attributes.position;
+    let a = 0;
+    for (let i = 0; i < (idx?.count ?? p.count); i += 3) {
+      for (const [k, pt] of [tri.a, tri.b, tri.c].entries())
+        pt.fromBufferAttribute(p, idx ? idx.getX(i + k) : i + k).applyMatrix4(
+          m.matrixWorld,
+        );
+      a += tri.getArea();
+    }
+    result.set(m.material, (result.get(m.material) || 0) + a);
+  });
+  return result;
+}
+for (const type of "prnbqk")
+  for (const low of [false, true]) {
+    const mat = new T.MeshStandardMaterial(),
+      core = mat.clone();
+    const u = sculpt(type, mat, mat.clone(), mat, low);
+    u.rotation.y = 1.83;
+    u.position.set(2.5, 0, -1.5);
+    u.spine.rotation.x = 0.19;
+    u.arm1.rotation.z = 0.7;
+    const before = areas(u),
+      pieces = new T.Group();
+    splitStatue(
+      u,
+      core,
+      new T.Vector3(1, 0, 0),
+      pieces,
+      u.position.clone().setY(0.75),
+    );
+    const after = areas(pieces);
+    assert(after.get(core) > 0);
+    for (const [m, a] of before)
+      assert(Math.abs(after.get(m) - a) < 0.00001, type + " surface mismatch");
+    assert(pieces.children.some((m) => m.name === "blade"));
+    assert(pieces.children.some((m) => m.name === "head"));
+    if (type === "n") assert(pieces.children.some((m) => m.name === "mount"));
+    if (type === "q") assert(pieces.children.some((m) => m.name === "diadem"));
+    for (let i = 0; i < 8; i++) fall(0.015, 0, pieces);
+    assert(
+      pieces.children.some((m) => m.delay > 0) &&
+        pieces.children.some((m) => m.delay <= 0),
+    );
+    for (let i = 0; i < 75; i++) fall(0.015, 0, pieces);
+    for (const m of pieces.children)
+      assert(m.position.y >= 0 && Number.isFinite(m.position.y));
+    sweep(pieces);
+  }
+console.log(
+  "All 12 sculpture variants preserve their original surface area by material and fall in stages.",
+);

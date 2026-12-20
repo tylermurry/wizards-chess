@@ -3,7 +3,7 @@ import { lens } from "./focus.js";
 import { effects, fissures } from "./impact.js";
 import { shortest, smooth } from "./camera.js";
 import { lettering } from "./lettering.js";
-import { splitStatue, sweep } from "./fracture.js";
+import { splitStatue, sweep, prepareBreak, fall } from "./fracture.js";
 import * as T from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { sculpt, freeze } from "./army.js";
@@ -355,51 +355,6 @@ export function stage(host, opt, input) {
     }
     if (sq) input(sq);
   };
-  const chunk = new T.DodecahedronGeometry(1, 0),
-    chip = new T.TetrahedronGeometry(1),
-    dust = new T.MeshBasicMaterial({
-      color: 0xc6b498,
-      transparent: true,
-      opacity: 0.11,
-      depthWrite: false,
-    });
-  function shatter(u, dir, count = 80) {
-    if (count > 30) splitStatue(u, army[u.color], dir, rubble);
-    u.visible = false;
-    for (let i = 0; i < count; i++) {
-      let size = 0.014 + rand() ** 3 * (count > 30 ? 0.057 : 0.13),
-        m = new T.Mesh(i % 4 ? chunk : chip, i % 6 ? army[u.color] : dust);
-      m.scale.set(size, size * (0.42 + rand()), size * 0.72);
-      m.position
-        .copy(u.position)
-        .add(
-          V(rand() * 0.32 - 0.16, rand() * 0.98 + 0.08, rand() * 0.32 - 0.16),
-        );
-      m.v = V(
-        (rand() - 0.5) * 3,
-        rand() * 2.44,
-        (rand() - 0.5) * 3,
-      ).addScaledVector(dir, rand() * 1.84);
-      m.rad = size * 0.7;
-      rubble.add(m);
-    }
-  }
-  function fall(dt, k) {
-    for (let m of rubble.children) {
-      m.v.y -= dt * 10;
-      m.position.addScaledVector(m.v, dt);
-      if (m.position.y < m.rad) {
-        m.position.y = m.rad;
-        m.v.y = Math.abs(m.v.y) * 0.29;
-        m.v.x *= 0.62;
-        m.v.z *= 0.62;
-      }
-      m.rotation.z += m.v.x * dt * 6;
-      m.rotation.x += m.v.z * dt * 5;
-      if (m.material === dust) m.scale.multiplyScalar(1 + dt * 1.46);
-      m.scale.multiplyScalar(Math.pow(1 - k, dt * 60));
-    }
-  }
   function run(seconds, fn, protectStrike = false) {
     return new Promise((resolve) => {
       let last = performance.now(),
@@ -411,8 +366,12 @@ export function stage(host, opt, input) {
           : Math.min(0.4, Math.max(0, (now - last) / 1000));
         last = now;
         // Keep the blade contact and spreading cracks visible even after a dropped frame.
-        if (protectStrike && elapsed + dt >= seconds * .485 && elapsed < seconds * .69)
-          dt = Math.min(dt, .105);
+        if (
+          protectStrike &&
+          elapsed + dt >= seconds * 0.485 &&
+          elapsed < seconds * 0.69
+        )
+          dt = Math.min(dt, 0.105);
         elapsed += dt;
         fn(clamp(elapsed / seconds), Math.min(0.11, dt));
         draw();
@@ -545,6 +504,7 @@ export function stage(host, opt, input) {
     const [opening, defense, finish, shot] = fights[m.piece + m.captured],
       reach = m.piece === "n" ? 1.01 : 0.89,
       stop = c.clone().addScaledVector(dir, -reach);
+    prepareBreak(target);
     const fracture = fissures(target);
     const script = fights[m.piece + m.captured];
     const screenSign = side.z * Math.cos(angle) < 0 ? -1 : 1;
@@ -562,120 +522,128 @@ export function stage(host, opt, input) {
     let cue = 0,
       broken = false;
     host.classList?.add("combat");
-    await run(5.85, (t, dt) => {
-      const { block: hit, counter: retort, kill, wind } = beat(t);
-      let f = smooth((t - 0.018) / 0.244),
-        end = smooth((t - 0.75) / 0.219);
-      u.position
-        .lerpVectors(a, stop, f)
-        .addScaledVector(
-          dir,
-          0.085 * hit + 0.151 * kill - 0.137 * retort - 0.078 * wind,
-        )
-        .lerp(b, end);
-      if (t < 0.75)
-        u.position.addScaledVector(side, 0.105 * retort - 0.063 * wind);
-      if (t < 0.262) walk(u, f, Math.max(0.1, d - reach));
-      else if (t < 0.73) {
-        u.position.y = 0;
-        u.spine.position.y = u.rest;
-        if (!u.mount)
-          u.leg1.rotation.x =
-            u["leg-1"].rotation.x =
-            u.calf1.rotation.x =
-            u["calf-1"].rotation.x =
-              0;
-        for (let i = 0; i < 4; i++)
-          if (u["hoof" + i]) u["hoof" + i].rotation.x = 0;
-      } else if (t > 0.73) walk(u, end, 1);
-      u.rotation.y =
-        u.home +
-        shortest(u.home, yaw) *
-          smooth(t / 0.18) *
-          (1 - smooth((t - 0.794) / 0.193));
-      target.rotation.y =
-        target.home + shortest(target.home, yaw + pi) * smooth(t / 0.225);
-      target.position
-        .copy(c)
-        .addScaledVector(side, (defense === "slip" ? 0.235 : 0.065) * retort)
-        .addScaledVector(
-          dir,
-          0.082 * hit - 0.13 * retort + 0.086 * pulse(t, 0.592, 0.64, 0.8),
-        );
-      const { aim, clash } = duelPose(u, target, t, script, dir, side, c);
-      while (cue < cues.length && t >= cues[cue][0]) {
-        const [when, name, x, weapon] = cues[cue++];
-        sound(name, x * screenSign, weapon);
-      }
-      if (!broken)
-        fracture.update(aim, t < 0.592 ? -1 : ease((t - 0.592) / 0.048) * 1.43);
-      if (!broken && t >= 0.64) {
-        broken = true;
-        fracture.dispose();
-        shatter(target, dir);
-      }
-      fx.frame(t, clash, aim, dir, reduced);
-      if (t >= 0.796) {
-        u.head.rotation.x = 0;
-        u["arm-1"].rotation.z = 0;
-        u.spine.rotation.x = u.spine.rotation.z = u.head.rotation.y = 0;
-        u.blade.rotation.x = 0.87;
-        u.fore1.rotation.x = -0.59;
-        u.arm1.rotation.y = u.arm1.rotation.z = 0;
-        u["fore-1"].rotation.x = -0.24;
-      }
-      if (broken)
-        fall(
-          dt * (0.19 + 0.91 * ease((t - 0.658) / 0.084)),
-          ease((t - 0.866) / 0.122),
-        );
-
-      const zoom = direct(cam, {
-        victim: target.typeId,
-        angle,
-        distance,
-        attacker: u,
-        point: c,
-        dir,
-        t,
-        shot: +shot,
-        reduced,
-        tall: m.piece === "k" || m.captured === "q" || m.piece === "q",
-      });
-      zoomLevel = zoom;
-      focusDepth = cam.position.distanceTo(
-        u.position.clone().lerp(c, 0.5).setY(0.77),
-      );
-      host.style?.setProperty("--cinema", zoom.toFixed(3));
-      // Fade occluding bystanders on the way in. Keep distant silhouettes on the stage.
-      const viewAxis = cam.position.clone().sub(c).setY(0).normalize();
-      const tangent = V(viewAxis.z, 0, -viewAxis.x);
-      fill.intensity = 4.4 * zoom;
-      edgeLight.intensity = 15.5 * zoom;
-      fill.position
-        .copy(c)
-        .addScaledVector(viewAxis, 1.7)
-        .addScaledVector(tangent, -0.9);
-      fill.position.y = 1.94;
-      edgeLight.position
-        .copy(c)
-        .addScaledVector(viewAxis, -1.25)
-        .addScaledVector(tangent, 0.39);
-      edgeLight.position.y = 1.68;
-      for (const other of people.children)
-        if (other !== u && other !== target) {
-          const offset = other.position
-            .clone()
-            .sub(c)
-            .addScaledVector(dir, 0.45);
-          const near =
-            ease((offset.dot(viewAxis) - 0.18) / 0.38) *
-            (1 - ease((Math.abs(offset.dot(tangent)) - 1.15) / 0.85));
-          const fade = Math.max(near, low && offset.length() > 4 ? 1 : 0);
-          const opacity = 1 - smooth((zoom - 0.25) / 0.71) * fade;
-          veil(other, opacity);
+    await run(
+      5.85,
+      (t, dt) => {
+        const { block: hit, counter: retort, kill, wind } = beat(t);
+        let f = smooth((t - 0.018) / 0.244),
+          end = smooth((t - 0.75) / 0.219);
+        u.position
+          .lerpVectors(a, stop, f)
+          .addScaledVector(
+            dir,
+            0.085 * hit + 0.151 * kill - 0.137 * retort - 0.078 * wind,
+          )
+          .lerp(b, end);
+        if (t < 0.75)
+          u.position.addScaledVector(side, 0.105 * retort - 0.063 * wind);
+        if (t < 0.262) walk(u, f, Math.max(0.1, d - reach));
+        else if (t < 0.73) {
+          u.position.y = 0;
+          u.spine.position.y = u.rest;
+          if (!u.mount)
+            u.leg1.rotation.x =
+              u["leg-1"].rotation.x =
+              u.calf1.rotation.x =
+              u["calf-1"].rotation.x =
+                0;
+          for (let i = 0; i < 4; i++)
+            if (u["hoof" + i]) u["hoof" + i].rotation.x = 0;
+        } else if (t > 0.73) walk(u, end, 1);
+        u.rotation.y =
+          u.home +
+          shortest(u.home, yaw) *
+            smooth(t / 0.18) *
+            (1 - smooth((t - 0.794) / 0.193));
+        target.rotation.y =
+          target.home + shortest(target.home, yaw + pi) * smooth(t / 0.225);
+        target.position
+          .copy(c)
+          .addScaledVector(side, (defense === "slip" ? 0.235 : 0.065) * retort)
+          .addScaledVector(
+            dir,
+            0.082 * hit - 0.13 * retort + 0.086 * pulse(t, 0.592, 0.64, 0.8),
+          );
+        const { aim, clash } = duelPose(u, target, t, script, dir, side, c);
+        while (cue < cues.length && t >= cues[cue][0]) {
+          const [when, name, x, weapon] = cues[cue++];
+          sound(name, x * screenSign, weapon);
         }
-    }, true);
+        if (!broken)
+          fracture.update(
+            aim,
+            t < 0.592 ? -1 : ease((t - 0.592) / 0.048) * 1.43,
+          );
+        if (!broken && t >= 0.64) {
+          broken = true;
+          fracture.dispose();
+          splitStatue(target, army[target.color], dir, rubble, aim);
+        }
+        fx.frame(t, clash, aim, dir, reduced);
+        if (t >= 0.796) {
+          u.head.rotation.x = 0;
+          u["arm-1"].rotation.z = 0;
+          u.spine.rotation.x = u.spine.rotation.z = u.head.rotation.y = 0;
+          u.blade.rotation.x = 0.87;
+          u.fore1.rotation.x = -0.59;
+          u.arm1.rotation.y = u.arm1.rotation.z = 0;
+          u["fore-1"].rotation.x = -0.24;
+        }
+        if (broken)
+          fall(
+            dt * (0.19 + 0.91 * ease((t - 0.658) / 0.084)),
+            ease((t - 0.878) / 0.122),
+            rubble,
+          );
+
+        const zoom = direct(cam, {
+          victim: target.typeId,
+          angle,
+          distance,
+          attacker: u,
+          point: c,
+          dir,
+          t,
+          shot: +shot,
+          reduced,
+          tall: m.piece === "k" || m.captured === "q" || m.piece === "q",
+        });
+        zoomLevel = zoom;
+        focusDepth = cam.position.distanceTo(
+          u.position.clone().lerp(c, 0.5).setY(0.77),
+        );
+        host.style?.setProperty("--cinema", zoom.toFixed(3));
+        // Fade occluding bystanders on the way in. Keep distant silhouettes on the stage.
+        const viewAxis = cam.position.clone().sub(c).setY(0).normalize();
+        const tangent = V(viewAxis.z, 0, -viewAxis.x);
+        fill.intensity = 4.4 * zoom;
+        edgeLight.intensity = 15.5 * zoom;
+        fill.position
+          .copy(c)
+          .addScaledVector(viewAxis, 1.7)
+          .addScaledVector(tangent, -0.9);
+        fill.position.y = 1.94;
+        edgeLight.position
+          .copy(c)
+          .addScaledVector(viewAxis, -1.25)
+          .addScaledVector(tangent, 0.39);
+        edgeLight.position.y = 1.68;
+        for (const other of people.children)
+          if (other !== u && other !== target) {
+            const offset = other.position
+              .clone()
+              .sub(c)
+              .addScaledVector(dir, 0.45);
+            const near =
+              ease((offset.dot(viewAxis) - 0.18) / 0.38) *
+              (1 - ease((Math.abs(offset.dot(tangent)) - 1.15) / 0.85));
+            const fade = Math.max(near, low && offset.length() > 4 ? 1 : 0);
+            const opacity = 1 - smooth((zoom - 0.25) / 0.71) * fade;
+            veil(other, opacity);
+          }
+      },
+      true,
+    );
     zoomLevel = 0;
     host.classList?.remove("combat");
     fx.clear();
@@ -685,8 +653,8 @@ export function stage(host, opt, input) {
   }
   async function defeat(color) {
     letters.hide();
-    let army = people.children.filter((u) => u.color === color),
-      king = army.find((u) => u.typeId === "k");
+    let defeated = people.children.filter((u) => u.color === color),
+      king = defeated.find((u) => u.typeId === "k");
     combat(true, "k");
     king.awaken?.();
     await run(3.65, (t, dt) => {
@@ -695,15 +663,15 @@ export function stage(host, opt, input) {
       king.spine.position.y = king.rest - 0.25 * k;
       king.leg1.rotation.x = -1.2 * k;
       king.blade.rotation.x = 1.99 * k;
-      for (let u of army)
+      for (let u of defeated)
         if (
           u.visible &&
           t > 0.39 + king.position.distanceTo(u.position) * 0.036
         ) {
-          shatter(u, V(), 24);
+          splitStatue(u, army[u.color], V(), rubble);
           sound("break", u.position.x / 5);
         }
-      fall(dt, ease((t - 0.83) / 0.17));
+      fall(dt, ease((t - 0.83) / 0.17), rubble);
     });
     combat(false);
     sound("end");

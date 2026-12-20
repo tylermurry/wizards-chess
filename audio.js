@@ -190,10 +190,11 @@ export function sound(type, pan = 0, unit = "p") {
       const mass = ctx.currentTime - lastBreak < 0.28;
       lastBreak = ctx.currentTime;
       if (!mass) {
-        hit("depth", 0.82, 0.93);
-        hit("flare", 0.64, random(), 0.015);
-        hit("rupture", 1.21, unit === "r" ? 0.81 : random());
-        hit("scree", 0.93, random(), 0.13, -pan * 0.6);
+        hit("depth", 0.38, 0.93);
+        hit("flare", 0.16, random(), 0.015);
+        hit("rupture", 0.71, unit === "r" ? 0.81 : random());
+        hit("hammer", 0.43, 0.71, 0.49, pan);
+        hit("scree", 0.89, random(), 0.42, -pan * 0.6);
       } else hit("crack", 0.29, random());
       break;
     }

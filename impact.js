@@ -132,14 +132,14 @@ export function effects(scene) {
       if (release && source.lengthSq() === 0) source.copy(aim);
       const p = burst ? source : contact;
       const hot =
-        Math.exp(-age * 12) + (release ? Math.exp(-(t - 0.64) * 78) * 0.64 : 0);
+        Math.exp(-age * 12) + (release ? Math.exp(-(t - 0.64) * 78) * 0.06 : 0);
       flash.position.copy(p).addScaledVector(dir, -0.09);
-      flash.intensity = (reduced ? 0.24 : 1) * (burst ? 3.6 : 2.4) * hot;
+      flash.intensity = (reduced ? 0.24 : 1) * (burst ? 1.25 : 2.4) * hot;
       dust[0].position.copy(flash.position);
       dust[0].scale.setScalar(1 + hot * 0.82);
-      dust[0].material.opacity = hot * 0.86;
+      dust[0].material.opacity = hot * (burst ? 0.18 : 0.69);
       const sec = age * (burst ? 0.73 : 1);
-      trails.count = burst ? 95 : 48;
+      trails.count = burst ? 12 : 48;
       trails.visible = sec < 0.69;
       spark.opacity = clamp(1 - sec / 0.68);
       for (let i = 0; i < trails.count; i++) {
@@ -178,7 +178,9 @@ export function effects(scene) {
           : Math.max(0.04, source.y + v.y * s * 0.38 - 0.25 * s);
         q.scale.setScalar((0.28 + s * 1.24) * (floor ? 1.48 : 1));
         q.material.opacity =
-          0.4 * ease(a / 0.08) * (1 - ease((a - 0.19) / 1.05));
+          (floor ? 0.24 : 0.055) *
+          ease(a / 0.08) *
+          (1 - ease((a - 0.19) / 1.05));
       }
     },
     clear() {
