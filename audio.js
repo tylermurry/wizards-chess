@@ -1,6 +1,6 @@
 // All audio runs on the Web Audio clock. Screen events trigger the martial accents.
 const clips =
-  "check select error step0 step1 step2 chain grind blade haft maul hammer shield parry depth rupture crack scree gallop breath siege0 siege1 siege2 crown embers vault".split(
+  "check select error step0 step1 step2 chain grind blade haft maul hammer shield parry depth rupture crack scree gallop breath siege0 siege1 siege2 crown embers hearth flare vault".split(
     " ",
   );
 const bank = new Map();
@@ -78,7 +78,10 @@ export function unlock(o) {
       const buffer = await ctx.decodeAudioData(await response.arrayBuffer());
       bank.set(name, buffer);
       if (name === "vault") play(name, bed, 0.68, 0, 1, 0, true);
-      if (name === "embers") play(name, fx, 0.26, 0, 1, 0, true);
+      if (name === "embers" || name === "hearth") {
+        const loop = play(name, fx, 0, 0, 1, 0, true);
+        fade(loop.amp, name === "embers" ? 0.21 : 0.16, 0.48);
+      }
     }),
   ).then((results) => {
     if (location.hostname === "127.0.0.1")
@@ -188,6 +191,7 @@ export function sound(type, pan = 0, unit = "p") {
       lastBreak = ctx.currentTime;
       if (!mass) {
         hit("depth", 0.82, 0.93);
+        hit("flare", 0.64, random(), 0.015);
         hit("rupture", 1.21, unit === "r" ? 0.81 : random());
         hit("scree", 0.93, random(), 0.13, -pan * 0.6);
       } else hit("crack", 0.29, random());

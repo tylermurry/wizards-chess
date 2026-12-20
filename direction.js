@@ -56,26 +56,22 @@ export function direct(cam, args) {
     aim = focus(middle.lerp(c, 0.27 - 0.21 * a), enemy * 0.662);
     lens = 32;
     weight = 1;
-  } else if (t < 0.64) {
-    // Compress the perspective for the wind-up. Track the attacker's gaze.
-    const a = smooth((t - 0.485) / 0.155);
-    phi = lead * 0.98 + 0.16 * a;
-    el = 0.015 - 0.12 * a;
-    aim = focus(
-      middle.lerp(u.position, 0.64 * (1 - a) + 0.11),
-      T.MathUtils.lerp(h * 0.805, enemy * 0.61, a),
-    );
-    range = 1.85 + 0.38 * a;
-    lens = 31 + a * 3;
-    weight = 1;
   } else {
-    // Cut wide on the release, dolly through the falling stone, lift to the board.
-    const a = smooth((t - 0.64) / 0.16);
-    phi = finish - 0.38 * a;
-    el = tilt + 0.12 * a;
-    aim = focus(middle.lerp(u.position, a * 0.56), 0.53 + 0.17 * a);
-    range = 2.99 + 0.29 * a;
-    lens = 37;
+    // A single dolly from the wind-up through contact and falling fragments.
+    // Establish both fighters before the crack at .592. Coast through impact.
+    const open = smooth((t - 0.485) / 0.133);
+    const drift = smooth((t - 0.505) / 0.3);
+    const settle = smooth((t - 0.658) / 0.14);
+    phi =
+      T.MathUtils.lerp(lead * 0.86, finish, 0.66 * open + 0.34 * drift) -
+      0.21 * drift;
+    el = 0.045 + tilt * open + 0.105 * drift;
+    aim = focus(
+      middle.lerp(u.position, 0.61 * (1 - open) + 0.49 * settle),
+      T.MathUtils.lerp(h * 0.78, (h + enemy) * 0.29, open) - 0.1 * drift,
+    );
+    range = 1.94 + 0.92 * open + 0.48 * drift;
+    lens = 32 + 5 * open;
     weight = 1 - smooth((t - 0.75) / 0.126);
   }
   const spread = portrait ? Math.max(1, 0.87 / cam.aspect) : 1;

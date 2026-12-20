@@ -175,7 +175,7 @@ for (let shot = 1; shot <= 5; shot++)
               Math.cos((i * Math.PI) / 4),
             );
           const attacker = { position: point.clone().sub(dir) };
-          let prev;
+          let prev, lastPosition, lastFov;
           for (let j = 0; j <= 340; j++) {
             const t = j / 340;
             direct(camera, {
@@ -197,7 +197,7 @@ for (let shot = 1; shot <= 5; shot++)
             if (prev) {
               const cut =
                 !reduced &&
-                [0.344, 0.485, 0.64].some((c) => t >= c && (j - 1) / 340 < c);
+                [0.344, 0.485].some((c) => t >= c && (j - 1) / 340 < c);
               assert(Number.isFinite(prev.angleTo(camera.quaternion)));
               if (!cut)
                 assert(
@@ -214,6 +214,13 @@ for (let shot = 1; shot <= 5; shot++)
               if (j === 1 || j === 340)
                 assert(prev.angleTo(camera.quaternion) < 0.001);
             }
+            if (t >= 0.55 && t <= 0.71) {
+              assert(lastPosition.distanceTo(camera.position) < 0.18);
+              assert(Math.abs(lastFov - camera.fov) < 0.25);
+              assert(prev.angleTo(camera.quaternion) < 0.045);
+            }
+            lastPosition = camera.position.clone();
+            lastFov = camera.fov;
             prev = camera.quaternion.clone();
           }
         }

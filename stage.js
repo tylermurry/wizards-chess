@@ -400,7 +400,7 @@ export function stage(host, opt, input) {
       m.scale.multiplyScalar(Math.pow(1 - k, dt * 60));
     }
   }
-  function run(seconds, fn) {
+  function run(seconds, fn, protectStrike = false) {
     return new Promise((resolve) => {
       let last = performance.now(),
         elapsed = 0,
@@ -410,6 +410,9 @@ export function stage(host, opt, input) {
           ? 0
           : Math.min(0.4, Math.max(0, (now - last) / 1000));
         last = now;
+        // Keep the blade contact and spreading cracks visible even after a dropped frame.
+        if (protectStrike && elapsed + dt >= seconds * .485 && elapsed < seconds * .69)
+          dt = Math.min(dt, .105);
         elapsed += dt;
         fn(clamp(elapsed / seconds), Math.min(0.11, dt));
         draw();
@@ -672,7 +675,7 @@ export function stage(host, opt, input) {
           const opacity = 1 - smooth((zoom - 0.25) / 0.71) * fade;
           veil(other, opacity);
         }
-    });
+    }, true);
     zoomLevel = 0;
     host.classList?.remove("combat");
     fx.clear();

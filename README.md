@@ -54,3 +54,9 @@ Additional QA passed 180 simulated fights and 64 sampled camera paths with orien
 direction.js directs the 5.85 second capture with edits on the parry, wind-up and release. Reduced motion retains a continuous shot. impact.js adds heated cracks, sparks and dust. focus.js adds depth blur at full quality. The figures still use procedural animation with approximate weapon contact. Performance depends on WebGL hardware.
 
 The 26 MP3 files ship with the game. To regenerate them offline run python score.py and python foley.py with NumPy, SciPy, ffmpeg, libfluidsynth.so.3 and TimGM6mb installed. The music bus carries the ambient score, three battle variations and the victory theme. Effects include the two-note check cue. Checkmate has a separate finish.
+
+## Continuous finish and fire
+
+The camera cuts at 34.4% and 48.5% of the duel. The last shot widens through the strike and fracture, then rises back to the board. At low frame rates this section can take longer to preserve contact frames. The camera tests check zoom, translation and orientation around the impact.
+
+Run python fire.py alongside the other audio scripts to regenerate the 23-second hearth bed, 17-second ember layer and short flare. The two crossfaded loops vary independently. The full game now includes 28 sound files.

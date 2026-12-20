@@ -116,10 +116,5 @@ for a,f in [(0,293.665),(.238,466.16)]:
 bake('check',.89,.44)
 begin(.64);strike(.004,780,.61,.39);hiss(.008,.189,630,3180,.21);ring(.008,144,.3,.91,0,127);bake('select')
 begin(.48);hiss(0,.22,255,1250,.36);ring(.01,113,.34,.69,0,146);ring(.108,97,.32,.81);bake('error')
-begin(15)
-for p in [-.83,.83]:
- for l,h,g in [(41,166,.27),(330,770,.094),(2200,6900,.03)]:
-  add(0,noise(l,h,15)*(.85+.15*np.sin(np.arange(15*R)/R*(1+p*.21)))*g,p)
- for j in range(195):
-  a=rng.uniform(0,14.97);hiss(a,rng.uniform(.012,.15),890,8800,rng.uniform(.03,.45),p)
-bake('embers',.49,.07)
+
+# fire.py renders the looping hearth, embers and capture flare.
