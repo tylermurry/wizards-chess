@@ -60,4 +60,21 @@ file in the deployable output and in recovered Git history. The deployed site is
 - Saved games and preferences are origin-specific. The original Site and
   GitHub Pages each keep their own save and preferences.
 
-Production URL, deployment run and browser checks will be recorded at Gate M.
+## Production release
+
+The [live game](https://tylermurry.github.io/wizards-chess/) runs from merge
+commit `8109f4646448eb51a33bf1ac606fb98b4012ca56`. GitHub Pages deployment
+`8742328078` succeeded through [GitHub Actions run 50926378424](https://github.com/tylermurry/wizards-chess/actions/runs/50926378424).
+All 47 cache-busted asset requests matched the checked build byte for byte and
+served expected MIME types. An unknown route returned HTTP 404.
+
+Live Chrome at 1440 × 900 and 390 × 844 passed the opening screen, WebGL board,
+audio unlock, illegal-move rejection, capture and return to the board, and
+reload/resume. Desktop passed a Stockfish opening with the browser worker and
+WASM. The 390 × 844 emulation passed touch selection and capture. Mobile
+hardware performance remains unmeasured. The original Site stayed live.
+
+Protected `main` requires a PR and a passing **Test and build** check, including
+for repository administrators. Owner review is recorded manually. The Pages
+environment accepts deployments from `main`. Rollback is documented in the
+[README](../../README.md#rollback).
