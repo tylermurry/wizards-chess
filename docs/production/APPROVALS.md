@@ -1,0 +1,7 @@
+# Approval history
+
+| Scope | Revision | EP decision | Evidence |
+| --- | --- | --- | --- |
+| Phase 1 migration | Published Sites v6, `37ad46aee1230b050b10af8c8a1c79816113c3ed` | Tyler requested a faithful migration and initially requested Cloudflare hosting. | 2026-12-21 task conversation |
+| Hosting and source visibility | Phase 1 | Tyler proposed GitHub Pages to simplify hosting, then confirmed the source repo can be public. | 2026-12-21 task conversation |
+| Migration acceptance (Gate M) | Pending live deployment and review | Pending | [Migration evidence](MIGRATION.md) |
