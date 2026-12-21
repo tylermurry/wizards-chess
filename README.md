@@ -4,7 +4,44 @@ Single-page Three.js chess for local play and Stockfish. Requires WebGL 2 and a 
 
 ## Run and publish
 
-Use Node 22+, npm and Python 3. From this repository run `npm ci`, `npm test`, `npm run build`, then `npm run dev`. Open http://127.0.0.1:8080/ . The development server uses the built bundle, so rebuild after edits. Static deployment serves dist/ as the root with .wasm as application/wasm. The Sites project is bound through .openai/hosting.json. Rebuild and publish the committed site through Sites. The tracked dist folder includes the hand-written HTML, CSS, local artwork, licenses, fonts, worker JS and WASM. Do not clear it during a build.
+Install the Node version in `.node-version` and Python 3. From the project root:
+
+```sh
+npm ci
+npm test
+npm run build
+npm run dev
+```
+
+Open [the local game](http://127.0.0.1:8080/) and rebuild after editing JavaScript.
+The build replaces `dist/game.js`. Keep the rest of `dist/`, which contains the original
+HTML, CSS, artwork, fonts, audio, licenses, and Stockfish worker and WASM. Python
+is needed for the local development server and optional offline asset tools.
+
+### Production deployment
+
+[Play Wizards Chess on GitHub Pages](https://tylermurry.github.io/wizards-chess/).
+[GitHub Actions](https://github.com/tylermurry/wizards-chess/actions) tests and
+builds pull requests and pushes to `main`. After a merge it deploys the exact
+checked `dist/` artifact to the `github-pages` environment and checks that all
+assets match the build. Pages uses the workflow's GitHub permissions.
+
+Open a PR for every change to `main`. Tyler or his designated reviewer must
+review the exact head after **Test and build** passes. Record that approval in
+the PR. If a commit is added, repeat review and checks before merging. When the
+PR was created through Tyler's own GitHub account, he can record a written
+approval in the PR conversation. Merge the PR at the reviewed SHA.
+
+### Rollback
+
+Open a PR reverting the offending change while retaining the Pages workflow.
+Review and merge it, then verify that the new workflow run succeeds and the
+game loads. The deployment history lists the prior Actions runs and commit
+SHAs. Reverting through Git keeps the live deployment and `main` aligned.
+
+Saved matches and preferences are stored by browser origin. Existing Site saves
+continue to work on the original Site. The new GitHub Pages URL starts with its own
+save and settings slots.
 
 ## Controls and rules
 
