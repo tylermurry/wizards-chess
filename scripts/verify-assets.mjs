@@ -1,3 +1,4 @@
+import { gunzipSync } from "node:zlib";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { readFile, readdir } from "node:fs/promises";
@@ -31,6 +32,7 @@ for (const name of ["index.html", "game.js", "style.css"]) {
 }
 
 const mimeTypes = {
+  ".bin": /^application\/octet-stream$/,
   ".css": /^text\/css$/,
   ".html": /^text\/html$/,
   ".js": /^(?:text|application)\/javascript$/,
@@ -47,8 +49,15 @@ for (const file of files) {
   assert(mimeTypes[extname(file)], `Unknown asset type: ${file}`);
   if (file.endsWith(".wasm"))
     assert(WebAssembly.validate(data), `Invalid WASM: ${file}`);
+  if (file.startsWith("castle/")) {
+    const model = gunzipSync(data);
+    assert.equal(model.toString("ascii", 0, 4), "glTF");
+    assert.equal(model.readUInt32LE(8), model.length);
+  }
   assets.set(file, data);
 }
+for (const part of ["landing", "entry", "aisle", "vault", "pier"])
+  assert(assets.has("castle/" + part + ".bin"), "Missing castle " + part);
 console.log(
   `Build has ${assets.size} assets totaling ${[...assets.values()].reduce((sum, data) => sum + data.length, 0)} bytes`,
 );

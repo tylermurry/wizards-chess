@@ -1,3 +1,4 @@
+import { batchBoard } from "./castle/performance.js";
 import { createVR } from "./vr.js";
 import { duelPose, beat } from "./direction.js";
 import { lens } from "./focus.js";
@@ -212,6 +213,7 @@ export function stage(host, opt, input, match) {
   const fill = new T.PointLight(0xffdfaf, 0, 7),
     edgeLight = new T.PointLight(0xc7e2ff, 0, 6);
   scene.add(fill, edgeLight);
+  batchBoard(scene);
   const ring = add(
     new T.RingGeometry(0.407, 0.468, 64),
     new T.MeshBasicMaterial({ color: 0xffc448, toneMapped: false }),
@@ -240,7 +242,7 @@ export function stage(host, opt, input, match) {
     cam.updateProjectionMatrix();
     cam.updateMatrixWorld();
   }
-  const vr = match && createVR(r, scene, pos, match, input, size);
+  const vr = match && createVR(r, scene, pos, match, input, size, people);
   function size() {
     if (vr?.active) return;
     cam.aspect = innerWidth / innerHeight;

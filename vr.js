@@ -1,3 +1,4 @@
+import { roomBudget } from "./castle/performance.js";
 import { boardControls } from "./desktop.js";
 import * as T from "three";
 import { wrist, promptBoard } from "./wrist.js";
@@ -23,8 +24,17 @@ export function place(rig, head, yaw, black, ground, anchor, height) {
   );
 }
 
-export function createVR(renderer, scene, pos, match, input, restore) {
+export function createVR(renderer, scene, pos, match, input, restore, people) {
   const xr = renderer.xr;
+  const budget = roomBudget(renderer, scene, people);
+  const hall = castle();
+  // Prepare materials during flat play without delaying the XR user gesture.
+  hall.ready
+    ?.then(() => {
+      if (!xr.isPresenting && !stopWalking)
+        return renderer.compileAsync(hall, new T.PerspectiveCamera(), scene);
+    })
+    .catch(console.warn);
   // Three computes point-light falloff in view space, measured here in metres.
   const lights = scene.children
     .filter((l) => l.isPointLight && l.intensity)
@@ -40,7 +50,6 @@ export function createVR(renderer, scene, pos, match, input, restore) {
     }
   }
   let active = false,
-    hall,
     rig,
     camera,
     watch,
@@ -86,7 +95,6 @@ export function createVR(renderer, scene, pos, match, input, restore) {
     sign = promptBoard();
     rig.add(sign);
     rig.add(watch.panel);
-    hall = castle();
     scene.add(rig, hall);
     curtain = mesh(new T.SphereGeometry(0.15, 16, 12), 0x070608);
     Object.assign(curtain.material, {
@@ -264,7 +272,8 @@ export function createVR(renderer, scene, pos, match, input, restore) {
       hover.position.copy(pos(square)).y = 0.009;
       hover.material.color.set(bad === square ? 0xff2316 : 0x54ecff);
     }
-    hall.tick(now, 1);
+    budget.update(match().state, now);
+    hall.tick(now, cam);
     renderer.render(scene, cam);
   }
   function leaveBoard() {
@@ -272,6 +281,7 @@ export function createVR(renderer, scene, pos, match, input, restore) {
     stopWalking();
     stopWalking = null;
     hall.visible = false;
+    budget.release();
     restore();
   }
   function enterBoard() {
@@ -384,7 +394,8 @@ export function createVR(renderer, scene, pos, match, input, restore) {
         hover.material.color.set(bad === sq ? 0xff2316 : 0x54ecff);
       }
     }
-    hall.tick(now, rig.scale.x);
+    budget.update(m.state, now);
+    hall.tick(now, camera, pose.views, rig);
     renderer.render(scene, camera);
   }
   function finish() {
@@ -394,6 +405,7 @@ export function createVR(renderer, scene, pos, match, input, restore) {
     rig.visible = hall.visible = false;
     document.body.classList.remove("immersive");
     scaleLights(1);
+    budget.release();
     restore();
     if (pending) {
       requestAnimationFrame(pending);
@@ -414,6 +426,7 @@ export function createVR(renderer, scene, pos, match, input, restore) {
       xr.setReferenceSpaceType("local-floor");
       document.body.classList.add("immersive");
       renderer.setAnimationLoop(frame);
+      xr.setFoveation(0.55);
       await xr.setSession(session);
     } catch (error) {
       await session.end().catch(() => {});

@@ -15,56 +15,11 @@ const result = await build({
         build.onResolve({ filter: /^\.\/castle\.js$/ }, () => ({
           path: fileURLToPath(new URL("./finish.js", import.meta.url)),
         }));
-        const performanceModule = fileURLToPath(
-          new URL("./performance.js", import.meta.url),
-        );
-        build.onLoad({ filter: /\/stage\.js$/ }, async ({ path }) => ({
-          contents:
-            "import {batchBoard} from " +
-            JSON.stringify(performanceModule) +
-            ";\n" +
-            (await readFile(path, "utf8"))
-              .replace(
-                "const ring = add(",
-                "batchBoard(scene); const ring = add(",
-              )
-              .replace(
-                "createVR(r, scene, pos, match, input, size)",
-                "createVR(r, scene, pos, match, input, size, people)",
-              ),
-        }));
         build.onLoad({ filter: /\/vr\.js$/ }, async ({ path }) => ({
-          contents:
-            "import {roomBudget} from " +
-            JSON.stringify(performanceModule) +
-            ";\n" +
-            (await readFile(path, "utf8"))
-              .replace(
-                "input, restore) {",
-                "input, restore, people) { const budget=roomBudget(renderer,scene,people); const preloadedHall=castle(); preloadedHall.ready.then(()=>{if(!renderer.xr.isPresenting)return renderer.compileAsync(preloadedHall,new T.PerspectiveCamera(),scene)}).catch(console.warn);",
-              )
-              .replace("    restore();", "    budget.release();restore();")
-              .replace(
-                "    scaleLights(1);",
-                "    budget.release();scaleLights(1);",
-              )
-              .replace(
-                "    hall.tick(now, 1);",
-                "    budget.update(match().state,now); hall.tick(now,cam);",
-              )
-              .replace(
-                "    hall.tick(now, rig.scale.x);",
-                "    budget.update(m.state,now); hall.tick(now,camera,pose.views,rig);",
-              )
-              .replace(
-                "      await xr.setSession(session);",
-                "      xr.setFoveation(.55); await xr.setSession(session);",
-              )
-              .replace("    hall = castle();", "    hall = preloadedHall;")
-
-              .replace(
-                "    renderer.render(scene, cam);",
-                `
+          contents: (await readFile(path, "utf8"))
+            .replace(
+              "    renderer.render(scene, cam);",
+              `
     if(window.referenceView){
       hover.visible=false;
       const rest=scene.children.filter(o=>o!==hall&&o.visible);
@@ -74,11 +29,11 @@ const result = await build({
     }else renderer.render(scene,cam);
     window.reviewStats={...renderer.info.render,loaded:hall.userData.landing};
     `,
-              )
-              .replace(
-                "    renderer.render(scene, camera);",
-                "    renderer.render(scene, camera); window.reviewStats={...renderer.info.render,loaded:hall.userData.landing};",
-              ),
+            )
+            .replace(
+              "    renderer.render(scene, camera);",
+              "    renderer.render(scene, camera); window.reviewStats={...renderer.info.render,loaded:hall.userData.landing};",
+            ),
         }));
         build.onLoad({ filter: /\/desktop\.js$/ }, async ({ path }) => ({
           contents: (await readFile(path, "utf8"))
