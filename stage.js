@@ -264,7 +264,7 @@ export function stage(host, opt, input, match) {
     draw();
   }
   function draw() {
-    if (lost || vr?.active) return;
+    if (lost || vr?.active || vr?.walking) return;
     if (zoomLevel > 0.015 && !low && r.setRenderTarget)
       film(scene, cam, zoomLevel, focusDepth);
     else r.render(scene, cam);
@@ -333,7 +333,7 @@ export function stage(host, opt, input, match) {
     draw();
   }
   r.domElement.onclick = (e) => {
-    if (vr?.active) return;
+    if (vr?.active || vr?.walking) return;
     ray.setFromCamera(
       {
         x: (e.clientX / innerWidth) * 2 - 1,
@@ -613,7 +613,7 @@ export function stage(host, opt, input, match) {
             rubble,
           );
 
-        if (vr?.active) return;
+        if (vr?.active || vr?.walking) return;
         const zoom = tracking(cam, {
           victim: target.typeId,
           angle,

@@ -44,3 +44,9 @@ The [existing hall](../../dist/hall.webp) sets the lighting and architectural di
 ## Original estimate
 
 Budget estimate of 2–4 development days for a rough playable proof with existing pieces and a simple hall, plus hardware tuning. First test a full move, illegal retry and capture in both views, check wrist updates, switch views mid-turn and exit. Check stereo depth, scale, controller alignment, comfort and frame timing on a target headset before acceptance. Desktop simulation cannot verify those qualities. Detailed art, new dependencies and release are outside this approval.
+
+## Desktop input revision 1
+
+Start or resume a match and choose **Enter Board**. Use W and S to walk forward and backward, A and D to strafe, and the mouse to look. If the browser blocks pointer lock, hold the left mouse button and drag to look. Aim with the center dot, click a warrior, then click its destination. Escape returns to the overview without resetting the match. Movement stays within the board edges and can pass through pieces.
+
+[Desktop view in Chrome](vr-proof-r01/desktop.jpg). Local checks covered pointer lock, drag fallback, a first-person e2–e4 move, Escape, overview keyboard input, and simulated XR wrist interaction after the update.

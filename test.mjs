@@ -327,3 +327,30 @@ console.log(
   assert.equal(mapCell(20, 220, false), null);
   console.log("XR overview, floor tracking, spawn and wrist coordinates passed");
 }
+
+{
+  const { PerspectiveCamera } = await import("three");
+  const { walk } = await import("./desktop.js");
+  const camera = new PerspectiveCamera();
+  camera.position.y = 0.94;
+  const start = camera.position.clone();
+  const move = (...codes) => walk(camera, new Set(codes), 0.05);
+  move("KeyW");
+  assert(camera.position.z < 0);
+  const stride = camera.position.distanceTo(start);
+  move("KeyS");
+  move("KeyA");
+  assert(camera.position.x < 0);
+  move("KeyD");
+  assert(camera.position.equals(start));
+  move("KeyW", "KeyD");
+  assert(Math.abs(camera.position.distanceTo(start) - stride) < 1e-8);
+  camera.position.copy(start);
+  camera.rotation.set(-1, Math.PI / 2, 0, "YXZ");
+  move("KeyW");
+  assert(Math.abs(camera.position.x + stride) < 1e-8);
+  for (let i = 0; i < 200; i++) move("KeyW", "KeyA");
+  assert(Math.max(Math.abs(camera.position.x), Math.abs(camera.position.z)) < 4);
+  assert.equal(camera.position.y, start.y);
+  console.log("Desktop WASD, diagonal speed, heading, board limits and height passed");
+}

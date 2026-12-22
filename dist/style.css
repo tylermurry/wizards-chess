@@ -529,25 +529,84 @@ header,
   }
 }
 
-#enterVR {
+#views {
+  display: flex;
+  gap: 8px;
   position: absolute;
   z-index: 3;
   right: 3%;
   bottom: max(3%, env(safe-area-inset-bottom));
+}
+#views button,
+#leaveBoard {
   padding: 12px 18px;
   background: #100f12ed;
   border: 1px solid #b79756;
   color: #ffe1a6;
   font: 15px C;
 }
-#enterVR:hover {
+#views button:hover,
+#leaveBoard:hover {
   background: #35271b;
 }
-.dueling #enterVR {
+.dueling #views {
   visibility: hidden;
 }
-.immersive :is(header, #enterVR, #feedback, #motes, .insignia),
+.immersive :is(header, #views, #feedback, #motes, .insignia),
 .immersive #world::before,
 .immersive #world::after {
   display: none;
+}
+#walkHud,
+.walking :is(#views, #menu, nav, #motes, .insignia),
+.walking #world::before,
+.walking #world::after {
+  display: none;
+}
+.walking #walkHud {
+  display: flex;
+  position: fixed;
+  bottom: 3%;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 4;
+  align-items: center;
+  gap: 18px;
+  padding-left: 16px;
+  background: #100f12de;
+  font:
+    17px E,
+    serif;
+  white-space: nowrap;
+}
+.walking #feedback {
+  bottom: 13%;
+}
+.walking::after {
+  content: "";
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  z-index: 4;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #ffe3a1;
+  box-shadow:
+    0 0 0 1px #171210,
+    0 0 5px #000;
+}
+@media (max-width: 560px) {
+  #walkHud span {
+    display: none;
+  }
+  .walking #walkHud {
+    padding: 0;
+  }
+  #views button {
+    font-size: 14px;
+    padding: 10px;
+  }
 }

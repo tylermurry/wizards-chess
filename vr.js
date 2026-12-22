@@ -1,3 +1,4 @@
+import { boardControls } from "./desktop.js";
 import * as T from "three";
 import { wrist, promptBoard } from "./wrist.js";
 import { castle } from "./castle.js";
@@ -152,11 +153,33 @@ export function createVR(renderer, scene, pos, match, input, restore) {
     });
     xr.addEventListener("sessionend", finish);
   }
+  function boardTarget() {
+    const { origin } = ray.ray;
+    let choice = null,
+      distance = 12;
+    if (ray.ray.intersectPlane(floor, point)) {
+      distance = origin.distanceTo(point);
+      const x = Math.floor(point.x + 4),
+        z = Math.floor(point.z + 4);
+      if (x >= 0 && x < 8 && z >= 0 && z < 8) choice = files[x] + (8 - z);
+    }
+    // Simple upright hit volumes avoid testing thousands of triangles per controller.
+    for (const p of pieces) {
+      if (
+        !p.box.containsPoint(origin) &&
+        ray.ray.intersectBox(p.box, point) &&
+        origin.distanceTo(point) < distance
+      ) {
+        distance = origin.distanceTo(point);
+        choice = p.square;
+      }
+    }
+    return { choice, distance };
+  }
   function aim(hand) {
     const { pointer, beam, tip, side } = hand;
     pointer.updateWorldMatrix(true, false);
     ray.setFromXRController(pointer);
-    const { origin } = ray.ray;
     const ui =
       side !== "left" &&
       watch.panel.visible &&
@@ -167,22 +190,7 @@ export function createVR(renderer, scene, pos, match, input, restore) {
       distance = ui.distance;
       choice = watch.target(ui.uv, black, promotion);
     } else if (!promotion && match().state === "play") {
-      if (ray.ray.intersectPlane(floor, point)) {
-        distance = origin.distanceTo(point);
-        const x = Math.floor(point.x + 4),
-          z = Math.floor(point.z + 4);
-        if (x >= 0 && x < 8 && z >= 0 && z < 8) choice = files[x] + (8 - z);
-      }
-      // Simple upright hit volumes avoid testing thousands of triangles per controller.
-      for (const p of pieces) {
-        if (
-          ray.ray.intersectBox(p.box, point) &&
-          origin.distanceTo(point) < distance
-        ) {
-          distance = origin.distanceTo(point);
-          choice = p.square;
-        }
-      }
+      ({ choice, distance } = boardTarget());
     }
     const len = Math.min(distance / rig.scale.x, 20);
     beam.scale.y = len;
@@ -194,6 +202,97 @@ export function createVR(renderer, scene, pos, match, input, restore) {
   }
   let pieces = [],
     positionKey;
+  function updateBoard(m) {
+    const key = m.game.fen();
+    if (positionKey !== key) {
+      positionKey = key;
+      pieces = m.game
+        .board()
+        .flat()
+        .filter(Boolean)
+        .map(({ square, type }) => {
+          const h = {
+            p: 1.03,
+            b: 1.346,
+            k: 1.458,
+            n: 1.088,
+            r: 1.28,
+            q: 1.394,
+          }[type];
+          return {
+            square,
+            box: new T.Box3().setFromCenterAndSize(
+              pos(square).setY(h / 2),
+              vec(0.52, h, 0.52),
+            ),
+          };
+        });
+    }
+    if (legalKey !== key + m.selected) {
+      legalKey = key + m.selected;
+      legal = m.selected
+        ? [
+            ...new Set(
+              m.game
+                .moves({ square: m.selected, verbose: true })
+                .map((move) => move.to),
+            ),
+          ]
+        : [];
+      dots.forEach((dot, i) => {
+        dot.visible = !!legal[i];
+        if (dot.visible) dot.position.copy(pos(legal[i])).y = 0.019;
+        const occupied = legal[i] && m.game.get(legal[i]);
+        dot.scale.setScalar(occupied ? 2.9 : 1);
+      });
+    }
+    invalid.visible = !!bad;
+    if (bad) invalid.position.copy(pos(bad)).y = 0.028;
+  }
+  let stopWalking;
+  function desktopTarget(cam) {
+    if (match().state !== "play") return null;
+    ray.setFromCamera({ x: 0, y: 0 }, cam);
+    return boardTarget().choice;
+  }
+  function renderDesktop(now, cam) {
+    if (now > until) bad = null;
+    updateBoard(match());
+    const square = desktopTarget(cam);
+    hover.visible = !!square;
+    if (square) {
+      hover.position.copy(pos(square)).y = 0.009;
+      hover.material.color.set(bad === square ? 0xff2316 : 0x54ecff);
+    }
+    hall.tick(now, 1);
+    renderer.render(scene, cam);
+  }
+  function leaveBoard() {
+    if (!stopWalking) return;
+    stopWalking();
+    stopWalking = null;
+    hall.visible = false;
+    restore();
+  }
+  function enterBoard() {
+    if (active || stopWalking) return;
+    if (!rig) setup();
+    rig.visible = false;
+    hall.visible = true;
+    bad = null;
+    const m = match();
+    stopWalking = boardControls(
+      renderer.domElement,
+      pos(spawn(m.game, m.flipped)),
+      m.flipped,
+      renderDesktop,
+      (cam) => {
+        const square = desktopTarget(cam);
+        if (square) input(square);
+      },
+      leaveBoard,
+    );
+  }
   function frame(now, frame) {
     if (!active || !frame) return;
     const pose = frame.getViewerPose(xr.getReferenceSpace());
@@ -256,51 +355,7 @@ export function createVR(renderer, scene, pos, match, input, restore) {
         "Trigger to select   ·   Grip to enter board   ·   Left wrist for map",
       );
     else sign.write(null);
-    const key = m.game.fen();
-    if (positionKey !== key) {
-      positionKey = key;
-      pieces = m.game
-        .board()
-        .flat()
-        .filter(Boolean)
-        .map(({ square, type }) => {
-          const h = {
-            p: 1.03,
-            b: 1.346,
-            k: 1.458,
-            n: 1.088,
-            r: 1.28,
-            q: 1.394,
-          }[type];
-          return {
-            square,
-            box: new T.Box3().setFromCenterAndSize(
-              pos(square).setY(h / 2),
-              vec(0.52, h, 0.52),
-            ),
-          };
-        });
-    }
-    if (legalKey !== key + m.selected) {
-      legalKey = key + m.selected;
-      legal = m.selected
-        ? [
-            ...new Set(
-              m.game
-                .moves({ square: m.selected, verbose: true })
-                .map((move) => move.to),
-            ),
-          ]
-        : [];
-      dots.forEach((dot, i) => {
-        dot.visible = !!legal[i];
-        if (dot.visible) dot.position.copy(pos(legal[i])).y = 0.019;
-        const occupied = legal[i] && m.game.get(legal[i]);
-        dot.scale.setScalar(occupied ? 2.9 : 1);
-      });
-    }
-    invalid.visible = !!bad;
-    if (bad) invalid.position.copy(pos(bad)).y = 0.028;
+    updateBoard(m);
     rig.updateMatrixWorld(true);
     eye.copy(head).applyMatrix4(rig.matrixWorld);
     const left = hands.find((h) => h.side === "left" && h.grip.visible);
@@ -346,7 +401,7 @@ export function createVR(renderer, scene, pos, match, input, restore) {
     }
   }
   async function enter() {
-    if (active) return;
+    if (active || stopWalking) return;
     const session = await navigator.xr.requestSession("immersive-vr", {
       requiredFeatures: ["local-floor"],
     });
@@ -368,6 +423,11 @@ export function createVR(renderer, scene, pos, match, input, restore) {
   }
   return {
     enter,
+    enterBoard,
+    leaveBoard,
+    get walking() {
+      return !!stopWalking;
+    },
     get active() {
       return active;
     },

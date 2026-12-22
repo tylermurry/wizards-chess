@@ -79,6 +79,7 @@ function msg(text, ms = 1450) {
   feedbackTimer = setTimeout(() => ($("feedback").textContent = ""), ms);
 }
 function modal(title, html, actions, close = () => {}) {
+  view?.vr?.leaveBoard();
   panel.innerHTML =
     (close ? '<button class=x aria-label="Close" id=exit>×</button>' : "") +
     "<h2>" +
@@ -178,7 +179,7 @@ $("settings").onclick = () => {
 $("help").onclick = () =>
   modal(
     "How to Play",
-    "<p>White moves first. K king, Q queen, R rook, B bishop, N knight, P pawn. Change piece letters in Settings. Select a warrior, then its destination. Select it again to cancel. On a keyboard, type both squares, like e2e4.</p><p>Standard chess rules apply. Trap the opposing king to win. Captures play out as duels, and the attacker always wins.</p><p>Threefold repetition and the fifty-move rule trigger automatic draws here.</p><p>In VR, look down at the board. Point and pull the trigger to select. Squeeze the grip to change views. Raise your left controller to see the map, then aim at it with your right controller to move, promote or exit.</p>",
+    "<p>White moves first. K king, Q queen, R rook, B bishop, N knight, P pawn. Change piece letters in Settings. Select a warrior, then its destination. Select it again to cancel. On a keyboard, type both squares, like e2e4.</p><p>Standard chess rules apply. Trap the opposing king to win. Captures play out as duels, and the attacker always wins.</p><p>Threefold repetition and the fifty-move rule trigger automatic draws here.</p><p>Choose Enter Board on desktop. Walk with WASD, look with the mouse and click to select at the center dot. Press Esc to return.</p><p>In VR, look down at the board. Point and pull the trigger to select. Squeeze the grip to change views. Raise your left controller to see the map, then aim at it with your right controller to move, promote or exit.</p>",
     { Understood: () => {} },
   );
 function setup(cpu) {
@@ -209,7 +210,7 @@ function stop() {
   worker = null;
 }
 function title() {
-  $("enterVR").hidden = true;
+  $("views").hidden = true;
   stop();
   $("world").hidden = true;
   state = "home";
@@ -277,9 +278,16 @@ try {
 } catch {}
 $("resume").onclick = () => start(saved);
 const enterVR = $("enterVR");
+$("enterBoard").onclick = () => {
+  if (state !== "play" && state !== "thinking") return;
+  typed = "";
+  msg("");
+  view.vr.enterBoard();
+};
+$("leaveBoard").onclick = () => view.vr.leaveBoard();
 enterVR.onclick = async () => {
   if (state !== "play" && state !== "thinking") return;
-  enterVR.disabled = true;
+  enterVR.disabled = $("enterBoard").disabled = true;
   try {
     await view.vr.enter();
   } catch (error) {
@@ -289,7 +297,7 @@ enterVR.onclick = async () => {
       5000,
     );
   } finally {
-    enterVR.disabled = false;
+    enterVR.disabled = $("enterBoard").disabled = false;
   }
 };
 function match() {
@@ -369,7 +377,7 @@ function turn() {
   }
   const cpu = computer && game.turn() !== human,
     who = game.turn() === "w" ? "White" : "Black";
-  enterVR.hidden = false;
+  $("views").hidden = false;
   state = cpu ? "thinking" : "play";
   hud.textContent =
     who +
@@ -464,6 +472,7 @@ function click(sq) {
 document.addEventListener("keydown", (e) => {
   if (
     view?.vr?.active ||
+    view?.vr?.walking ||
     state !== "play" ||
     panel.open ||
     e.ctrlKey ||
@@ -510,7 +519,7 @@ async function commit(from, to, promotion) {
       ? (game.turn() === "b" ? "White" : "Black") + " wins"
       : "Draw";
     hud.textContent = result;
-    enterVR.hidden = true;
+    $("views").hidden = true;
     state = "over";
     modal(
       result,
