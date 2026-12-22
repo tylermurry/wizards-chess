@@ -528,3 +528,26 @@ header,
       );
   }
 }
+
+#enterVR {
+  position: absolute;
+  z-index: 3;
+  right: 3%;
+  bottom: max(3%, env(safe-area-inset-bottom));
+  padding: 12px 18px;
+  background: #100f12ed;
+  border: 1px solid #b79756;
+  color: #ffe1a6;
+  font: 15px C;
+}
+#enterVR:hover {
+  background: #35271b;
+}
+.dueling #enterVR {
+  visibility: hidden;
+}
+.immersive :is(header, #enterVR, #feedback, #motes, .insignia),
+.immersive #world::before,
+.immersive #world::after {
+  display: none;
+}

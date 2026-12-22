@@ -1,3 +1,4 @@
+import { createVR } from "./vr.js";
 import { duelPose, beat } from "./direction.js";
 import { lens } from "./focus.js";
 import { effects, fissures } from "./impact.js";
@@ -59,7 +60,7 @@ function marble(dark) {
   t.colorSpace = T.SRGBColorSpace;
   return t;
 }
-export function stage(host, opt, input) {
+export function stage(host, opt, input, match) {
   const r = new T.WebGLRenderer({
       antialias: opt.quality === "High",
       alpha: true,
@@ -239,7 +240,9 @@ export function stage(host, opt, input) {
     cam.updateProjectionMatrix();
     cam.updateMatrixWorld();
   }
+  const vr = match && createVR(r, scene, pos, match, input, size);
   function size() {
+    if (vr?.active) return;
     cam.aspect = innerWidth / innerHeight;
     distance = Math.max(20.35, 19.1 / cam.aspect + 2.45);
     low =
@@ -261,7 +264,7 @@ export function stage(host, opt, input) {
     draw();
   }
   function draw() {
-    if (lost) return;
+    if (lost || vr?.active) return;
     if (zoomLevel > 0.015 && !low && r.setRenderTarget)
       film(scene, cam, zoomLevel, focusDepth);
     else r.render(scene, cam);
@@ -330,6 +333,7 @@ export function stage(host, opt, input) {
     draw();
   }
   r.domElement.onclick = (e) => {
+    if (vr?.active) return;
     ray.setFromCamera(
       {
         x: (e.clientX / innerWidth) * 2 - 1,
@@ -362,15 +366,20 @@ export function stage(host, opt, input) {
     }
     if (sq) input(sq);
   };
+  function schedule(step) {
+    if (vr?.active) vr.schedule(step);
+    else requestAnimationFrame(step);
+  }
   function run(seconds, fn, protectStrike = false) {
     return new Promise((resolve) => {
       let last = performance.now(),
         elapsed = 0,
         frames = 0;
       function step(now) {
-        let dt = document.hidden
-          ? 0
-          : Math.min(0.4, Math.max(0, (now - last) / 1000));
+        let dt =
+          document.hidden && !vr?.active
+            ? 0
+            : Math.min(0.4, Math.max(0, (now - last) / 1000));
         last = now;
         // Keep the blade contact and spreading cracks visible even after a dropped frame.
         if (
@@ -385,7 +394,7 @@ export function stage(host, opt, input) {
         frames++;
         if (frames === 3 && elapsed > 0.32 && opt.quality === "Auto" && !low)
           slow = true;
-        if (elapsed < seconds) requestAnimationFrame(step);
+        if (elapsed < seconds) schedule(step);
         else {
           if (location.hostname === "127.0.0.1")
             console.info(
@@ -399,7 +408,7 @@ export function stage(host, opt, input) {
           resolve();
         }
       }
-      requestAnimationFrame(step);
+      schedule(step);
     });
   }
   function walk(u, t, d) {
@@ -604,6 +613,7 @@ export function stage(host, opt, input) {
             rubble,
           );
 
+        if (vr?.active) return;
         const zoom = tracking(cam, {
           victim: target.typeId,
           angle,
@@ -688,6 +698,7 @@ export function stage(host, opt, input) {
   }
   size();
   return {
+    vr,
     units: () => units,
     rubble,
     cam,

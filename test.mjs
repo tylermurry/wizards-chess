@@ -296,3 +296,34 @@ for (const type of "prnbqk")
 console.log(
   "All 12 sculpture variants preserve their original surface area by material and fall in stages.",
 );
+
+// XR coordinates use local-floor metres. Check both player orientations
+// without assuming the headset starts at the tracking origin.
+{
+  const { Group, Vector3 } = await import("three");
+  const { place, spawn } = await import("./vr.js");
+  const { mapCell } = await import("./wrist.js");
+  const game = new Chess();
+  for (const black of [false, true]) {
+    assert.equal(spawn(game, black), black ? "e6" : "e3");
+    for (let i = 0; i < 64; i++) {
+      const file = i % 8, row = Math.floor(i / 8);
+      const expected = "abcdefgh"[black ? 7 - file : file] + (black ? row + 1 : 8 - row);
+      assert.equal(mapCell(60 + file * 56, 116 + row * 56, black), expected);
+    }
+    const rig = new Group(), head = new Vector3(.27, 1.7, -.23);
+    const anchor = new Vector3(.5, 0, black ? -1.5 : 1.5);
+    place(rig, head, .43, black, false, anchor, head.y);
+    assert(rig.localToWorld(head.clone()).distanceTo(new Vector3(0, 9, black ? -5.55 : 5.55)) < 1e-8);
+    place(rig, head, .43, black, true, anchor, head.y);
+    const start = rig.localToWorld(head.clone());
+    assert(start.distanceTo(anchor.clone().setY(.94)) < 1e-8);
+    const step = rig.localToWorld(head.clone().add(new Vector3(1, 0, 0)));
+    assert(Math.abs(step.distanceTo(start) - .94 / head.y) < 1e-8);
+    assert(rig.localToWorld(head.clone().setY(1)).y < start.y);
+  }
+  game.move("e3");
+  assert.equal(spawn(game, false), "d3");
+  assert.equal(mapCell(20, 220, false), null);
+  console.log("XR overview, floor tracking, spawn and wrist coordinates passed");
+}

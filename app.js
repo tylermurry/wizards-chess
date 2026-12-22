@@ -178,7 +178,7 @@ $("settings").onclick = () => {
 $("help").onclick = () =>
   modal(
     "How to Play",
-    "<p>White moves first. K king, Q queen, R rook, B bishop, N knight, P pawn. Change piece letters in Settings. Select a warrior, then its destination. Select it again to cancel. On a keyboard, type both squares, like e2e4.</p><p>Standard chess rules apply. Trap the opposing king to win. Captures play out as duels, and the attacker always wins.</p><p>Threefold repetition and the fifty-move rule trigger automatic draws here.</p>",
+    "<p>White moves first. K king, Q queen, R rook, B bishop, N knight, P pawn. Change piece letters in Settings. Select a warrior, then its destination. Select it again to cancel. On a keyboard, type both squares, like e2e4.</p><p>Standard chess rules apply. Trap the opposing king to win. Captures play out as duels, and the attacker always wins.</p><p>Threefold repetition and the fifty-move rule trigger automatic draws here.</p><p>In VR, look down at the board. Point and pull the trigger to select. Squeeze the grip to change views. Raise your left controller to see the map, then aim at it with your right controller to move, promote or exit.</p>",
     { Understood: () => {} },
   );
 function setup(cpu) {
@@ -209,6 +209,7 @@ function stop() {
   worker = null;
 }
 function title() {
+  $("enterVR").hidden = true;
   stop();
   $("world").hidden = true;
   state = "home";
@@ -275,6 +276,32 @@ try {
   }
 } catch {}
 $("resume").onclick = () => start(saved);
+const enterVR = $("enterVR");
+enterVR.onclick = async () => {
+  if (state !== "play" && state !== "thinking") return;
+  enterVR.disabled = true;
+  try {
+    await view.vr.enter();
+  } catch (error) {
+    console.warn(error);
+    msg(
+      "VR unavailable · Use a headset browser with floor tracking over HTTPS or localhost.",
+      5000,
+    );
+  } finally {
+    enterVR.disabled = false;
+  }
+};
+function match() {
+  return {
+    game,
+    selected,
+    state,
+    status: hud.textContent,
+    flipped: flip(),
+    commit,
+  };
+}
 function start(snapshot) {
   stop();
   human =
@@ -306,7 +333,7 @@ function start(snapshot) {
           (n) => (hud.textContent = "Carving the armies · " + n + " / 7"),
         );
         await preload();
-        view ??= stage($("world"), opts, click);
+        view ??= stage($("world"), opts, click, match);
         view.sync(game.board(), flip());
       } catch (e) {
         console.error(e);
@@ -342,6 +369,7 @@ function turn() {
   }
   const cpu = computer && game.turn() !== human,
     who = game.turn() === "w" ? "White" : "Black";
+  enterVR.hidden = false;
   state = cpu ? "thinking" : "play";
   hud.textContent =
     who +
@@ -412,11 +440,13 @@ function click(sq) {
     .moves({ square: selected, verbose: true })
     .find((m) => m.to === sq);
   if (!m) {
+    view.vr?.reject(sq);
     sound("error");
     msg("Illegal move");
     return;
   }
   if (m.promotion) {
+    if (view.vr?.active) return view.vr.promote(sq);
     modal(
       "Promote pawn",
       "",
@@ -432,7 +462,14 @@ function click(sq) {
   commit(selected, sq);
 }
 document.addEventListener("keydown", (e) => {
-  if (state !== "play" || panel.open || e.ctrlKey || e.metaKey) return;
+  if (
+    view?.vr?.active ||
+    state !== "play" ||
+    panel.open ||
+    e.ctrlKey ||
+    e.metaKey
+  )
+    return;
   if (e.key === "Escape") {
     typed = "";
     selected = null;
@@ -473,6 +510,7 @@ async function commit(from, to, promotion) {
       ? (game.turn() === "b" ? "White" : "Black") + " wins"
       : "Draw";
     hud.textContent = result;
+    enterVR.hidden = true;
     state = "over";
     modal(
       result,
@@ -523,7 +561,7 @@ if (
       $("world").hidden = false;
       state = "duel";
       await Promise.all([prepare(), preload()]);
-      view ??= stage($("world"), opts, click);
+      view ??= stage($("world"), opts, click, match);
       let color = opts.color === "Black" ? "b" : "w",
         to = opts.arena === "Corner" ? "a8" : "e5",
         from = to === "a8" ? "b7" : "d4";

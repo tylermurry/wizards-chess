@@ -1,11 +1,5 @@
 # Production status
 
-- Phase 1, faithful migration of published Wizards Chess v6.
-- Active branch is `migration/github-pages`. Gate M acceptance is pending.
-- Original source is `37ad46aee1230b050b10af8c8a1c79816113c3ed`. The public
-  `sites-v6-baseline` tag preserves that tree with the original hosting binding removed.
-- Tyler approved public source and selected GitHub Pages for independent hosting.
-- Next step is migration PR review, deployment, and live parity verification.
-- Gate M must be accepted before the first creative review.
-
-See [migration evidence](MIGRATION.md) and [approval history](APPROVALS.md).
+- VR proof on `integrate-vr` from accepted Phase 1 main `8109f46`. No later character work imported. Marshal Queen export remains pending separately on `codex/phase4-queen`.
+- Tyler approved [vr-proof-r01](VR.md) for implementation on 2026-12-22. The local prototype is ready for headset testing. Implementation acceptance is pending.
+- Next step is to check scale, room tracking, interaction, comfort and performance on Tyler’s target headset. Stop for explicit acceptance before further production. Detailed castle art and release remain separate decisions.
