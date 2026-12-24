@@ -14,9 +14,11 @@ npm run dev
 ```
 
 Open [the local game](http://127.0.0.1:8080/) and rebuild after editing JavaScript.
-The build replaces `dist/game.js`. Keep the rest of `dist/`, which contains the original
+The build replaces `dist/game.js` and `dist/oath-worker.js`. The approved VR models, textures and castle segments are tracked in `dist/`. Keep the rest of `dist/`, which contains the original
 HTML, CSS, artwork, fonts, audio, licenses, and Stockfish worker and WASM. Python
 is needed for the local development server and optional offline asset tools.
+
+The VR build includes the board and cinematic roster, captures and checkmate. Use Enter Board for desktop walking or Enter VR on a supported headset. The capture build plugin extracts the rig functions from the tracked production studies. Local review files outside the build inputs are unnecessary. Run `node scripts/verify-assets.mjs` after building.
 
 ### Production deployment
 

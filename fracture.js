@@ -3,36 +3,48 @@ const V = (...a) => new T.Vector3(...a);
 const cache = new WeakMap();
 // Cut a carved surface in its own space. Both sides share the exact same seam,
 // including interpolated texture coordinates and shading at every intersection.
-function carve(geo, part) {
+export function installCuts(geo, cuts) {
+  if (!cache.has(geo)) cache.set(geo, cuts);
+}
+export function carve(geo, part) {
   if (cache.has(geo)) return cache.get(geo);
   geo.computeBoundingBox();
   const box = geo.boundingBox,
     size = box.getSize(V()),
     center = box.getCenter(V());
   const large = part === "spine" || part === "mount";
-  const cuts = large
-    ? size.length() > 0.4
-      ? 4
-      : 2
-    : /^(arm|fore|calf|leg|hoof)/.test(part)
-      ? 2
-      : 1;
+  const cuts =
+    part === "oath"
+      ? 8
+      : large
+        ? size.length() > 0.4
+          ? 4
+          : 2
+        : /^(arm|fore|calf|leg|hoof)/.test(part)
+          ? 2
+          : 1;
   if (cuts === 1 || size.length() < 0.14) return [{ shell: geo }];
-  const { position: p, normal: n, uv } = geo.attributes,
+  const { position: p } = geo.attributes,
     idx = geo.index;
   let faces = [];
-  const points = Array.from({ length: p.count }, (_, i) => [
-    p.getX(i),
-    p.getY(i),
-    p.getZ(i),
-    n.getX(i),
-    n.getY(i),
-    n.getZ(i),
-    uv.getX(i),
-    uv.getY(i),
-  ]);
+  // Keep the posed model’s projection coordinates at newly cut edges.
+  const base = ["position", "normal", "uv"];
+  const exterior = geo.attributes.bindPoint
+    ? [...base, "detail", "sideUV", "bindPoint"]
+    : geo.attributes.detail && geo.attributes.sideUV
+      ? [...base, "detail", "sideUV"]
+      : base;
+  const vertices = Array.from({ length: p.count }, (_, i) => {
+    const values = [];
+    for (const key of exterior) {
+      const attr = geo.attributes[key];
+      for (let k = 0; k < attr.itemSize; k++)
+        values.push(attr.getComponent(i, k));
+    }
+    return values;
+  });
   for (let i = 0; i < (idx?.count ?? p.count); i += 3)
-    faces.push([0, 1, 2].map((j) => points[idx ? idx.getX(i + j) : i + j]));
+    faces.push([0, 1, 2].map((j) => vertices[idx ? idx.getX(i + j) : i + j]));
   const result = [];
   function divide(polys, depth) {
     if (!polys.length) return;
@@ -42,34 +54,40 @@ function carve(geo, part) {
       for (const f of polys)
         for (let j = 2; j < f.length; j++)
           (f.cap ? inside : shell).push(...f[0], ...f[j - 1], ...f[j]);
-      function surface(data) {
+      function surface(data, layout = base) {
+        const stride = layout.reduce(
+          (sum, key) => sum + geo.attributes[key].itemSize,
+          0,
+        );
         const g = new T.BufferGeometry(),
-          buf = new T.InterleavedBuffer(new Float32Array(data), 8);
-        for (const [name, len, start] of [
-          ["position", 3, 0],
-          ["normal", 3, 3],
-          ["uv", 2, 6],
-        ])
+          buf = new T.InterleavedBuffer(new Float32Array(data), stride);
+        let start = 0;
+        for (const name of layout) {
+          const len = geo.attributes[name].itemSize;
           g.setAttribute(
             name,
             new T.InterleavedBufferAttribute(buf, len, start),
           );
+          start += len;
+        }
         g.computeBoundingBox();
         return g;
       }
       if (shell.length)
         result.push({
-          shell: surface(shell),
+          shell: surface(shell, exterior),
           cap: inside.length ? surface(inside) : null,
         });
       return;
     }
     const axis = (
-      depth === 2
-        ? V(0.92, 0.37, -0.46)
-        : size.z > size.y
-          ? V(0.29, -0.32, 1)
-          : V(-0.38, 1, 0.34)
+      depth === 3
+        ? V(0.22, 1, -0.17)
+        : depth === 2
+          ? V(0.92, 0.37, -0.46)
+          : size.z > size.y
+            ? V(0.29, -0.32, 1)
+            : V(-0.38, 1, 0.34)
     ).normalize();
     const offset =
       center.dot(axis) + size.length() * (depth === 2 ? 0.021 : -0.024);
@@ -148,6 +166,7 @@ export function prepareBreak(unit) {
 export function splitStatue(unit, marble, dir, group, hit) {
   unit.awaken?.();
   unit.updateWorldMatrix(true, true);
+  const random = unit.fragmentRandom ?? Math.random;
   const anchors = new Map(),
     pieces = [];
   const center = unit.position,
@@ -173,6 +192,10 @@ export function splitStatue(unit, marble, dir, group, hit) {
         const surface = new T.Mesh(geometry, material);
         surface.castShadow = surface.receiveShadow = true;
         surface.applyMatrix4(m.matrixWorld);
+        if (cut.contact) {
+          if (geometry === cut.shell) surface.contact = cut.contact;
+          else surface.interior = true;
+        }
         piece.add(surface);
       }
     }
@@ -186,7 +209,7 @@ export function splitStatue(unit, marble, dir, group, hit) {
     for (const child of piece.children) child.position.sub(piece.position);
     const radial = piece.position.clone().sub(center).setY(0);
     const lateral = V(dir.z, 0, -dir.x);
-    const roll = Math.random() - 0.5;
+    const roll = random() - 0.5;
     const foot = /^(hoof|calf)/.test(piece.name);
     piece.delay = hit
       ? Math.min(0.32, length * 0.31) + (foot ? 0.065 : 0)
@@ -199,7 +222,7 @@ export function splitStatue(unit, marble, dir, group, hit) {
     piece.v.y = 0.04 + 0.44 * energy + roll * 0.14;
     piece.spin = V(dir.z, 0, -dir.x)
       .multiplyScalar(1.6 + energy * 4)
-      .add(V(roll * 5, Math.random() * 3 - 1.5, Math.random() * 4 - 2));
+      .add(V(roll * 5, random() * 3 - 1.5, random() * 4 - 2));
     if (piece.name === "blade") piece.spin.multiplyScalar(1.35);
     // Use the actual carved profile for contact with the board, particularly
     // for long narrow weapons whose bounding boxes extend far beyond the blade.
@@ -207,6 +230,14 @@ export function splitStatue(unit, marble, dir, group, hit) {
       point = V();
     for (const child of piece.children) {
       child.updateMatrix();
+      if (child.interior) continue;
+      if (child.contact) {
+        for (let j = 0; j < child.contact.length; j += 3) {
+          point.fromArray(child.contact, j).applyMatrix4(child.matrix);
+          support.push(point.x, point.y, point.z);
+        }
+        continue;
+      }
       const pos = child.geometry.attributes.position;
       for (let i = 0; i < pos.count; i++) {
         point.fromBufferAttribute(pos, i).applyMatrix4(child.matrix);

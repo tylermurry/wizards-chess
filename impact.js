@@ -8,7 +8,12 @@ export function fissures(unit) {
     cache = new Map(),
     bound = [];
   unit.traverseVisible((mesh) => {
-    if (!mesh.isMesh || mesh.material.transparent || !mesh.material.map) return;
+    if (
+      !mesh.isMesh ||
+      mesh.material.transparent ||
+      (!mesh.material.map && !mesh.isSkinnedMesh)
+    )
+      return;
     const original = mesh.material;
     if (!cache.has(original)) {
       const m = original.clone();
