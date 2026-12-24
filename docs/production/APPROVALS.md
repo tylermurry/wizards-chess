@@ -6,3 +6,4 @@
 | Hosting and source visibility | Phase 1 | Tyler proposed GitHub Pages to simplify hosting, then confirmed the source repo can be public. | 2026-12-21 task conversation |
 | Migration acceptance (Gate M) | Pending live deployment and review | Pending | [Migration evidence](MIGRATION.md) |
 | VR release r01 | Complete Captures r01 and The Last Oath Final Effects r01 | Both armies approved. Tyler requested a push through the main deployment pipeline on 2026-12-23. | Exact PR revision review follows CI under the README procedure. |
+| Court Board | r02, ivory and Nero | Tyler approved both finishes and requested production deployment on 2026-12-23. Includes Queen r09 A (Cold stare), King r10 and pawn strap removal. | [Approved board](court-board-r02/Full.jpg) · [Ivory](court-board-r02/Ivory.jpg) · [Nero](court-board-r02/Nero.jpg) |

@@ -1,3 +1,4 @@
+import { dressRig, courtFinish, courtSurface } from "./court.js";
 import * as T from "three";
 import * as rook from "../docs/production/lion-export-r01/bundle/lion.js";
 import * as knight from "../docs/production/dawn-export-r01/bundle/dawn.js";
@@ -58,9 +59,13 @@ async function role(id, file, loader, finishes) {
   model.traverse((o) => {
     if (o.isSkinnedMesh) skins.push(o);
   });
-  const surfaces = rank ? [rank] : skins.map(stationary);
+  const surfaces = rank
+    ? [courtSurface(rank, id)]
+    : skins.map((s) => courtSurface(stationary(s), id));
+  dressRig(model, id);
   for (const [index, material] of materials.entries()) {
     // Royal shaders share generic export keys but have different uniforms.
+    courtFinish(material, id, Boolean(index));
     material.customProgramCacheKey = () => "board-" + id + index;
   }
   return { model, skins, play, surfaces, materials };
