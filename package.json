@@ -4,7 +4,7 @@
   "description": "Wizards Chess — local and Stockfish chess in Three.js",
   "main": "app.js",
   "scripts": {
-    "test": "node test.mjs && node scripts/test-court.mjs",
+    "test": "node test.mjs && node test-lan.mjs && node sound-lab/test.mjs && node scripts/test-court.mjs",
     "build": "node scripts/build.mjs",
     "dev": "node dev.mjs"
   },
@@ -17,6 +17,9 @@
     "@fontsource/eb-garamond": "^5.3.1",
     "chess.js": "^1.4.0",
     "esbuild": "^0.28.2",
+    "ggwave": "0.4.0",
+    "jsqr": "1.4.0",
+    "qrcode-generator": "2.0.4",
     "stockfish": "^17.1.0",
     "three": "^0.180.0"
   },

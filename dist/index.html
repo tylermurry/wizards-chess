@@ -7,7 +7,7 @@
       content="width=device-width,initial-scale=1,viewport-fit=cover"
     />
     <title>Wizards Chess</title>
-    <link rel="stylesheet" href="style.css" />
+    <link rel="stylesheet" href="style.css?v=lan-r02" />
   </head>
   <body>
     <svg style="display: none" xmlns="http://www.w3.org/2000/svg">
@@ -70,6 +70,9 @@
         <button class="cta" id="local">
           <svg><use href="#duo" /></svg>Two Players
         </button>
+        <button class="cta" id="lan">
+          <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M3 11Q16 0 29 11M7 16Q16 8 25 16M11 21Q16 16 21 21"/><circle cx="16" cy="26" r="1.5"/></svg>Play over LAN
+        </button>
         <button id="resume" hidden>Resume Match</button
         ><button id="help">
           <svg><use href="#book" /></svg>How to Play
@@ -92,6 +95,6 @@
     </header>
     <div id="feedback" role="status"></div>
     <dialog id="panel"></dialog>
-    <script src="game.js" defer></script>
+    <script src="game.js?v=lan-r02" defer></script>
   </body>
 </html>
