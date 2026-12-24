@@ -1,3 +1,4 @@
+import { pair } from "./pairing.js";
 import { prepare } from "./army.js";
 import { Chess } from "chess.js";
 import { stage } from "./stage.js";
@@ -160,6 +161,7 @@ function slider(label, key, min = 0, max = 100, step = 1) {
 }
 panel.oninput = (e) => {
   let el = e.target;
+  if (!el.dataset.key) return;
   opts[el.dataset.key] = +el.value;
   el.previousElementSibling.textContent = el.value;
   save();
@@ -185,7 +187,7 @@ $("settings").onclick = () => {
 $("help").onclick = () =>
   modal(
     "How to Play",
-    "<p>White moves first. K king, Q queen, R rook, B bishop, N knight, P pawn. Change piece letters in Settings. Select a warrior, then its destination. Select it again to cancel. On a keyboard, type both squares, like e2e4.</p><p>Standard chess rules apply. Trap the opposing king to win. Captures play out as duels, and the attacker always wins.</p><p>Threefold repetition and the fifty-move rule trigger automatic draws here.</p><p>Choose Enter Board on desktop. Walk with WASD, look with the mouse and click to select at the center dot. Press Esc to return.</p><p>In VR, look down at the board. Point and pull the trigger to select. Squeeze the grip to change views. Raise your left controller to see the map, then aim at it with your right controller to move, promote or exit.</p>",
+    "<p>For LAN play, choose Play over LAN on both devices, then pick opposite colors. Enter VR after the board loads.</p><p>White moves first. K king, Q queen, R rook, B bishop, N knight, P pawn. Change piece letters in Settings. Select a warrior, then its destination. Select it again to cancel. On a keyboard, type both squares, like e2e4.</p><p>Standard chess rules apply. Trap the opposing king to win. Captures play out as duels, and the attacker always wins.</p><p>Threefold repetition and the fifty-move rule trigger automatic draws here.</p><p>Choose Enter Board on desktop. Walk with WASD, look with the mouse and click to select at the center dot. Press Esc to return.</p><p>In VR, look down at the board. Point and pull the trigger to select. Squeeze the grip to change views. Raise your left controller to see the map, then aim at it with your right controller to move, promote or exit.</p>",
     { Understood: () => {} },
   );
 function setup(cpu) {
@@ -207,6 +209,72 @@ function setup(cpu) {
 }
 $("cpu").onclick = () => setup(true);
 $("local").onclick = () => setup(false);
+// Each board acknowledges a ply only after its animation is complete.
+// The other board can finish first, so retain its acknowledgement.
+let lan;
+$("lan").onclick = () =>
+  pair(
+    modal,
+    (quiet) => mix(quiet ? { ...opts, mute: true } : opts),
+    (session) => {
+      computer = false;
+      lan = { ...session, ply: 0, ready: -1 };
+      session.listen(receiveLan);
+      start();
+    },
+    (reason) => {
+      if (!lan) return;
+      lan.error = reason;
+      if (!locked()) endLan();
+    },
+  );
+function endLan() {
+  const message = lan.error;
+  panel.close();
+  title();
+  modal("LAN game ended", "<p id=lanEnd></p>", {
+    "Play over LAN": () => $("lan").click(),
+    "Main Menu": () => {},
+  });
+  $("lanEnd").textContent = message;
+}
+function lanTurn() {
+  const mine = game.turn() === lan.color;
+  state = lan.ready === lan.ply ? (mine ? "play" : "remote") : "waiting";
+  const color = lan.color === "w" ? "White" : "Black";
+  hud.textContent =
+    color +
+    " · " +
+    (state === "waiting"
+      ? "Waiting for board"
+      : mine
+        ? "Your move"
+        : "Their move") +
+    (game.inCheck() ? " · Check" : "");
+}
+function receiveLan(packet) {
+  if (!lan || lan.error) return;
+  if (!packet || packet.ply !== lan.ply) throw Error();
+  if (packet.type === "ready" && lan.ready < lan.ply) {
+    lan.ready = lan.ply;
+    if (state === "waiting") lanTurn();
+    return;
+  }
+  if (
+    packet.type === "move" &&
+    state === "remote" &&
+    game.turn() !== lan.color
+  ) {
+    const move = game
+      .moves({ verbose: true })
+      .find((m) => m.lan === packet.move);
+    if (!move) throw Error();
+    if (panel.open) panel.close();
+    commit(move.from, move.to, move.promotion, true);
+    return;
+  }
+  throw Error();
+}
 function locked() {
   return ["moving", "loading", "ending", "turning", "duel"].includes(state);
 }
@@ -216,6 +284,8 @@ function stop() {
   worker = null;
 }
 function title() {
+  lan?.close();
+  lan = null;
   $("views").hidden = true;
   stop();
   $("world").hidden = true;
@@ -234,17 +304,21 @@ $("menu").onclick = () => {
   modal(
     "Game Menu",
     "",
-    { Resume: restart, "Restart Match": start, "Main Menu": title },
+    lan
+      ? { Resume: restart, "Leave LAN Game": title }
+      : { Resume: restart, "Restart Match": start, "Main Menu": title },
     restart,
   );
 };
 function flip() {
+  if (lan) return lan.color === "b";
   return computer
     ? human === "b"
     : opts.orientation === "Rotate" && game.turn() === "b";
 }
 let saved;
 function checkpoint() {
+  if (lan) return;
   if (location.hash === "#gallery") return;
   saved = game.isGameOver()
     ? null
@@ -285,14 +359,14 @@ try {
 $("resume").onclick = () => start(saved);
 const enterVR = $("enterVR");
 $("enterBoard").onclick = () => {
-  if (state !== "play" && state !== "thinking") return;
+  if (!["play", "thinking", "remote", "waiting"].includes(state)) return;
   typed = "";
   msg("");
   view.vr.enterBoard();
 };
 $("leaveBoard").onclick = () => view.vr.leaveBoard();
 enterVR.onclick = async () => {
-  if (state !== "play" && state !== "thinking") return;
+  if (!["play", "thinking", "remote", "waiting"].includes(state)) return;
   enterVR.disabled = $("enterBoard").disabled = true;
   try {
     await view.vr.enter();
@@ -324,6 +398,7 @@ function start(snapshot) {
         ? "w"
         : "b"
       : opts.color[0].toLowerCase();
+  if (lan) human = lan.color;
   game = new Chess();
   if (snapshot) {
     for (let move of snapshot.moves) game.move(move);
@@ -351,6 +426,11 @@ function start(snapshot) {
         view.sync(game.board(), flip());
       } catch (e) {
         console.error(e);
+        if (lan) {
+          lan.error =
+            "Unable to load the board. Reload the game and pair again.";
+          return endLan();
+        }
         title();
         if (e?.target?.src) {
           modal(
@@ -373,6 +453,13 @@ function start(snapshot) {
   );
 }
 function turn() {
+  if (lan) {
+    if (lan.error) return endLan();
+    $("views").hidden = false;
+    if (lan.send({ type: "ready", ply: lan.ply })) lanTurn();
+    else if (lan) endLan();
+    return;
+  }
   if (game.history().length) checkpoint();
   else if (saved) {
     saved = null;
@@ -498,10 +585,20 @@ document.addEventListener("keydown", (e) => {
   } else if (typed && /^[1-8]$/.test(e.key)) click(typed + e.key);
 });
 let oathPicker;
-async function commit(from, to, promotion) {
-  if (!["play", "thinking"].includes(state)) return;
+async function commit(from, to, promotion, remote = false) {
+  if (remote) {
+    if (!lan || state !== "remote" || game.turn() === lan.color) return;
+  } else {
+    if (!["play", "thinking"].includes(state)) return;
+    if (lan && game.turn() !== lan.color) return;
+  }
   let m = game.move({ from, to, promotion });
   state = m.captured ? "duel" : "moving";
+  if (lan) {
+    if (!remote && !lan.send({ type: "move", ply: lan.ply, move: m.lan }))
+      return endLan();
+    lan.ply++;
+  }
   selected = null;
   msg("");
   hud.textContent = m.san;
@@ -510,7 +607,7 @@ async function commit(from, to, promotion) {
   document.body.classList.remove("dueling");
   view.sync(
     game.board(),
-    computer ? flip() : opts.orientation === "Rotate" && m.color === "b",
+    computer || lan ? flip() : opts.orientation === "Rotate" && m.color === "b",
   );
   checkCue(game);
   if (game.isGameOver()) {
@@ -528,6 +625,9 @@ async function commit(from, to, promotion) {
     hud.textContent = result;
     $("views").hidden = true;
     state = "over";
+    const network = !!lan;
+    lan?.close();
+    lan = null;
     modal(
       result,
       "<p>" +
@@ -543,12 +643,20 @@ async function commit(from, to, promotion) {
         "</p>",
       oathPicker
         ? { "Review another": oathPicker, "Main Menu": title }
-        : { Rematch: start, "Main Menu": title },
+        : network
+          ? {
+              "Pair Again": () => {
+                title();
+                $("lan").click();
+              },
+              "Main Menu": title,
+            }
+          : { Rematch: start, "Main Menu": title },
       null,
     );
     return;
   }
-  if (!computer && opts.orientation === "Rotate") {
+  if (!computer && !lan && opts.orientation === "Rotate") {
     state = "turning";
     await view.flip();
   }

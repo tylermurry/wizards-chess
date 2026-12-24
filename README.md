@@ -20,6 +20,12 @@ is needed for the local development server and optional offline asset tools.
 
 The VR build includes the board and cinematic roster, captures and checkmate. Use Enter Board for desktop walking or Enter VR on a supported headset. The capture build plugin extracts the rig functions from the tracked production studies. Local review files outside the build inputs are unnecessary. Run `node scripts/verify-assets.mjs` after building.
 
+### Play over LAN
+
+Open the game on both devices on the same local network. Select **Play over LAN** and choose opposite colors in either order. Allow microphone access and keep the devices nearby with speakers at low volume. Pairing tones play even when the game is muted. Enter VR once the board loads.
+
+If sound pairing fails, choose **Other options** for QR code or copy and paste. White hosts and Black joins. Exchange the invitation and reply only with your opponent. WebRTC uses a direct connection without a signaling service or relay. Wi-Fi client isolation can prevent a connection. LAN games leave the existing local save intact.
+
 ### Production deployment
 
 [Play Wizards Chess on GitHub Pages](https://tylermurry.github.io/wizards-chess/).

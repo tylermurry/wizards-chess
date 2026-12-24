@@ -4,6 +4,7 @@ import captureRigs from "./capture-rigs.mjs";
 // Ship the same roster, exchanges and finale as the approved VR build.
 await build({
   entryPoints: ["app.js"],
+  external: ["fs", "path", "crypto"],
   inject: ["board/oath-roster.js"],
   plugins: [captureRigs],
   bundle: true,

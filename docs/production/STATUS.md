@@ -1,5 +1,9 @@
 # Production status
 
+## LAN Multiplayer r02
+
+Tyler requested publication to GitHub Pages from the tested VR release. Branch `release/lan-multiplayer-r02` keeps Court Board r02 and adds automatic sound pairing by color, QR codes and text exchange. The production game and worker match the VR build. Chrome tests using simulated microphone input recovered from a late start and a missed reply. Physical headset audio and cross-device networking remain unverified. See the release PR for the checked revision, approval and merge status.
+
 ## Court Board r02
 
 Tyler approved the ivory and Nero board on 2026-12-23. This release applies the finishes to idle pieces, movement, captures and the finale. The source models, textures and game rules are unchanged. The README requires review of the checked PR commit before deployment.
