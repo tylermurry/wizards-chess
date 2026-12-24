@@ -1,3 +1,4 @@
+import { dressRig } from "./court.js";
 import { freezeDefender } from "./fragments.js";
 import { ease } from "../duels.js";
 import * as T from "three";
@@ -53,6 +54,7 @@ export async function loadCaptures(roles) {
     king("regent-cinematic", null),
   ]);
   const models = { p, r, n, b, q, k };
+  for (const [id, { model }] of Object.entries(models)) dressRig(model, id);
   const capture = (args) => createCapture(models, roles, args);
   // Both the capture and the finale clone this untouched bind pose.
   capture.kingModel = k.model;

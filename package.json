@@ -4,7 +4,7 @@
   "description": "Wizards Chess — local and Stockfish chess in Three.js",
   "main": "app.js",
   "scripts": {
-    "test": "node test.mjs",
+    "test": "node test.mjs && node scripts/test-court.mjs",
     "build": "node scripts/build.mjs",
     "dev": "node dev.mjs"
   },
