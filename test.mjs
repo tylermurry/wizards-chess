@@ -296,3 +296,61 @@ for (const type of "prnbqk")
 console.log(
   "All 12 sculpture variants preserve their original surface area by material and fall in stages.",
 );
+
+// XR coordinates use local-floor metres. Check both player orientations
+// without assuming the headset starts at the tracking origin.
+{
+  const { Group, Vector3 } = await import("three");
+  const { place, spawn } = await import("./vr.js");
+  const { mapCell } = await import("./wrist.js");
+  const game = new Chess();
+  for (const black of [false, true]) {
+    assert.equal(spawn(game, black), black ? "e6" : "e3");
+    for (let i = 0; i < 64; i++) {
+      const file = i % 8, row = Math.floor(i / 8);
+      const expected = "abcdefgh"[black ? 7 - file : file] + (black ? row + 1 : 8 - row);
+      assert.equal(mapCell(60 + file * 56, 116 + row * 56, black), expected);
+    }
+    const rig = new Group(), head = new Vector3(.27, 1.7, -.23);
+    const anchor = new Vector3(.5, 0, black ? -1.5 : 1.5);
+    place(rig, head, .43, black, false, anchor, head.y);
+    assert(rig.localToWorld(head.clone()).distanceTo(new Vector3(0, 9, black ? -5.55 : 5.55)) < 1e-8);
+    place(rig, head, .43, black, true, anchor, head.y);
+    const start = rig.localToWorld(head.clone());
+    assert(start.distanceTo(anchor.clone().setY(.94)) < 1e-8);
+    const step = rig.localToWorld(head.clone().add(new Vector3(1, 0, 0)));
+    assert(Math.abs(step.distanceTo(start) - .94 / head.y) < 1e-8);
+    assert(rig.localToWorld(head.clone().setY(1)).y < start.y);
+  }
+  game.move("e3");
+  assert.equal(spawn(game, false), "d3");
+  assert.equal(mapCell(20, 220, false), null);
+  console.log("XR overview, floor tracking, spawn and wrist coordinates passed");
+}
+
+{
+  const { PerspectiveCamera } = await import("three");
+  const { walk } = await import("./desktop.js");
+  const camera = new PerspectiveCamera();
+  camera.position.y = 0.94;
+  const start = camera.position.clone();
+  const move = (...codes) => walk(camera, new Set(codes), 0.05);
+  move("KeyW");
+  assert(camera.position.z < 0);
+  const stride = camera.position.distanceTo(start);
+  move("KeyS");
+  move("KeyA");
+  assert(camera.position.x < 0);
+  move("KeyD");
+  assert(camera.position.equals(start));
+  move("KeyW", "KeyD");
+  assert(Math.abs(camera.position.distanceTo(start) - stride) < 1e-8);
+  camera.position.copy(start);
+  camera.rotation.set(-1, Math.PI / 2, 0, "YXZ");
+  move("KeyW");
+  assert(Math.abs(camera.position.x + stride) < 1e-8);
+  for (let i = 0; i < 200; i++) move("KeyW", "KeyA");
+  assert(Math.max(Math.abs(camera.position.x), Math.abs(camera.position.z)) < 4);
+  assert.equal(camera.position.y, start.y);
+  console.log("Desktop WASD, diagonal speed, heading, board limits and height passed");
+}

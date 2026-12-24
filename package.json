@@ -5,7 +5,7 @@
   "main": "app.js",
   "scripts": {
     "test": "node test.mjs",
-    "build": "esbuild app.js --bundle --minify --outfile=dist/game.js",
+    "build": "node scripts/build.mjs",
     "dev": "node dev.mjs"
   },
   "keywords": [],

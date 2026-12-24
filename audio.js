@@ -174,6 +174,21 @@ export function sound(type, pan = 0, unit = "p") {
     case "swing":
       hit(steel, 0.81, unit === "r" ? 0.93 : 1.04);
       break;
+    case "oathTap":
+      hit("parry", 0.52, 1.18);
+      break;
+    case "oathCrack":
+      hit("crack", 0.73, 0.86);
+      hit("depth", 0.32, 0.92);
+      break;
+    case "oathBreak":
+      hit("rupture", 0.63, 0.88);
+      hit("scree", 0.42, 0.91, 0.46);
+      break;
+    case "oathStone":
+      hit("crack", 0.22, unit === "r" ? 0.78 : 1.03);
+      hit("scree", 0.19, unit === "n" ? 0.82 : 1.1, 0.44);
+      break;
     case "clash":
       hit(unit === "r" ? "hammer" : unit === "p" ? "shield" : "parry", 1.04);
       hit("chain", 0.42, 1.25, 0.062, -pan);

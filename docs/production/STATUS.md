@@ -1,5 +1,11 @@
 # Production status
 
+## VR release r01
+
+The release branch packages the approved six roles, movement, 30 capture matchups, checkmate, castle and WebXR controls. The production build includes 90 files (122 MB). Physical headset and phone testing remain open. The original Site is unchanged. Review the checked PR head before merging to main.
+
+## Migration history
+
 - Phase 1, faithful migration of published Wizards Chess v6.
 - Active branch is `migration/github-pages`. Gate M acceptance is pending.
 - Original source is `37ad46aee1230b050b10af8c8a1c79816113c3ed`. The public
