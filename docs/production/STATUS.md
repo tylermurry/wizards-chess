@@ -1,5 +1,9 @@
 # Production status
 
+## Fight Performance r01 on LAN Multiplayer r02
+
+Tyler requested release to GitHub Pages. Branch `release/lan-fight-performance-r01` applies the capture performance work from `459ddd0` to `74148ef`. It prepares shaders and debris before impact, retains synchronous playback as a fallback and keeps the LAN turn protocol unchanged. Local tests, including mounted fragment playback, and the 93-asset build check passed. Headset frame pacing remains unverified. Follow the release PR for checked revision approval and deployment.
+
 ## LAN Multiplayer r02
 
 Tyler requested publication to GitHub Pages from the tested VR release. Branch `release/lan-multiplayer-r02` keeps Court Board r02 and adds automatic sound pairing by color, QR codes and text exchange. The production game and worker match the VR build. Chrome tests using simulated microphone input recovered from a late start and a missed reply. Physical headset audio and cross-device networking remain unverified. See the release PR for the checked revision, approval and merge status.

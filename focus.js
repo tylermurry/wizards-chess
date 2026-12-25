@@ -48,7 +48,7 @@ export function lens(renderer) {
   });
   screen.add(new T.Mesh(new T.PlaneGeometry(2, 2), shader));
   const size = new T.Vector2();
-  return (scene, cam, zoom, depth) => {
+  function resize() {
     renderer.getDrawingBufferSize(size);
     const ratio = Math.min(1, 1512 / Math.max(size.x, size.y));
     let w = Math.floor(size.x * ratio),
@@ -62,14 +62,29 @@ export function lens(renderer) {
       });
     }
     if (target.width !== w || target.height !== h) target.setSize(w, h);
+    uniforms.pixel.value.set(1 / w, 1 / h);
+  }
+  function film(scene, cam, zoom, depth) {
+    resize();
     renderer.setRenderTarget(target);
     renderer.render(scene, cam);
     renderer.setRenderTarget(null);
-    uniforms.pixel.value.set(1 / w, 1 / h);
     uniforms.focusDistance.value = depth;
     uniforms.blur.value = zoom;
     uniforms.colorTex.value = target.texture;
     uniforms.zTex.value = target.depthTexture;
     renderer.render(screen, camera);
+  }
+  film.prepare = (compile) => {
+    resize();
+    const previous = renderer.getRenderTarget();
+    renderer.setRenderTarget(target);
+    try {
+      compile();
+    } finally {
+      renderer.setRenderTarget(previous);
+    }
+    renderer.compile(screen, camera);
   };
+  return film;
 }

@@ -278,7 +278,9 @@ export function stage(host, opt, input, match, roster = null) {
   });
   r.domElement.addEventListener("webglcontextrestored", () => {
     lost = false;
+    warmedQuality = undefined;
     size();
+    prepareBoard();
   });
   const occlusion = document.createElement("canvas");
   occlusion.width = occlusion.height = 128;
@@ -334,6 +336,7 @@ export function stage(host, opt, input, match, roster = null) {
     overview();
     letters.show(units);
     draw();
+    prepareBoard();
   }
   function select(square) {
     ring.visible = !!square;
@@ -388,7 +391,7 @@ export function stage(host, opt, input, match, roster = null) {
           document.hidden && !vr?.active
             ? 0
             : Math.min(0.4, Math.max(0, (now - last) / 1000));
-        last = now;
+        last = Math.max(last, now);
         // Keep the blade contact and spreading cracks visible even after a dropped frame.
         if (
           protectStrike &&
@@ -443,6 +446,81 @@ export function stage(host, opt, input, match, roster = null) {
         sound("step", u.position.x / 5, u.typeId);
     }
   }
+  function translucent(original) {
+    const ghost = original.clone();
+    ghost.onBeforeCompile = original.onBeforeCompile;
+    ghost.customProgramCacheKey = original.customProgramCacheKey.bind(original);
+    ghost.transparent = true;
+    ghost.depthWrite = false;
+    return ghost;
+  }
+  // Submit the lens, fade and impact programs before their first visible
+  // frame. Keep one reference per board finish across repeated fades.
+  const fades = new Map(),
+    defenders = new Map();
+  let warmedQuality;
+  function prepareBoard() {
+    if (!roster?.capture || !r.compile || lost || vr?.active || vr?.walking)
+      return;
+    const variants = new T.Group();
+    const finishes = new Set(
+      people.children.map((u) => u.finish).filter(Boolean),
+    );
+    for (const finish of finishes) {
+      if (!fades.has(finish)) fades.set(finish, translucent(finish));
+      else if (warmedQuality === low) continue;
+      variants.add(new T.Mesh(aoGeo, fades.get(finish)));
+      if (!low) variants.add(new T.Mesh(aoGeo, finish));
+    }
+    // Warm only the skinned finishes that can fight on the next move.
+    // Proxies share the real program keys without touching the live rigs.
+    const fighters = new T.Group(),
+      seen = new Set();
+    function anticipate(unit, defending) {
+      const finish = unit?.finish;
+      if (!finish) return;
+      const mesh = new T.SkinnedMesh(aoGeo, finish);
+      if (defending) {
+        if (!defenders.has(finish)) {
+          fissures(mesh);
+          defenders.set(finish, mesh.material);
+        }
+        mesh.material = defenders.get(finish);
+      }
+      if (seen.has(mesh.material)) return;
+      seen.add(mesh.material);
+      fighters.add(mesh);
+    }
+    const game = match?.().game;
+    if (game && location.hash !== "#gallery") {
+      for (const move of game.moves({ verbose: true })) {
+        if (!move.captured) continue;
+        anticipate(units[move.from], false);
+        anticipate(
+          units[move.flags.includes("e") ? move.to[0] + move.from[1] : move.to],
+          true,
+        );
+      }
+    }
+    if (fighters.children.length) r.compile(fighters, cam, scene);
+    if (!variants.children.length && !fighters.children.length) return;
+    const compile = () => {
+      r.compile(variants, cam, scene);
+      if (!low) r.compile(fighters, cam, scene);
+    };
+    if (low) compile();
+    else film.prepare(compile);
+    warmedQuality = low;
+  }
+  function prepareFilm(cinema) {
+    if (!r.compile || lost || vr?.active || vr?.walking) return;
+    const compile = () => {
+      for (const actor of cinema.actors) r.compile(actor, cam, scene);
+      r.compile(cinema.frozen, cam, scene);
+    };
+    compile();
+    if (!low) film.prepare(compile);
+  }
   function veil(u, value) {
     u.visible = value > 0.005;
     if (!u.visible) return;
@@ -461,12 +539,7 @@ export function stage(host, opt, input, match, roster = null) {
       u.traverseVisible((mesh) => {
         if (!mesh.isMesh) return;
         const original = mesh.material,
-          ghost = original.clone();
-        ghost.onBeforeCompile = original.onBeforeCompile;
-        ghost.customProgramCacheKey =
-          original.customProgramCacheKey.bind(original);
-        ghost.transparent = true;
-        ghost.depthWrite = false;
+          ghost = translucent(original);
         mesh.material = ghost;
         u.ghosts.push([mesh, original, ghost]);
       });
@@ -728,7 +801,10 @@ export function stage(host, opt, input, match, roster = null) {
         true,
       );
     } else {
-      if (cinema) frame(cinema.release / duration, 0, true);
+      if (cinema) {
+        frame(cinema.release / duration, 0, true);
+        prepareFilm(cinema);
+      }
       combat(true, u.typeId, scoreDelay);
       host.classList?.add("combat");
       await run(duration, frame, true);

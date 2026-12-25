@@ -1,3 +1,4 @@
+import { simulate } from "./fight-bake.js";
 import * as T from "three";
 import { ConvexHull } from "three/addons/math/ConvexHull.js";
 import { carve } from "../fracture.js";
@@ -30,7 +31,13 @@ function support(shell, cap) {
   }
   return xyz;
 }
-self.onmessage = ({ data: { id, attributes, index } }) => {
+self.onmessage = ({ data }) => {
+  if (data.fight) {
+    const result = simulate(data);
+    self.postMessage(result.data, result.buffers);
+    return;
+  }
+  const { id, attributes, index } = data;
   const geo = new T.BufferGeometry();
   for (const [name, { array, itemSize, normalized }] of Object.entries(
     attributes,

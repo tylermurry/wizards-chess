@@ -94,8 +94,10 @@ export function effects(scene) {
   trails.frustumCulled = false;
   const flash = new T.PointLight(0xff9636, 0, 3.5);
   const particles = new T.Group();
-  particles.add(flash, trails);
-  scene.add(particles);
+  // Changing the light count recompiles every lit shader at first contact.
+  // Keep the light in the scene and switch only its intensity.
+  particles.add(trails);
+  scene.add(flash, particles);
   particles.visible = false;
   const map = cloud(),
     dust = [],
@@ -131,7 +133,10 @@ export function effects(scene) {
         release = t >= 0.64;
       const age = (t - (burst ? 0.592 : 0.344)) * 5.8;
       particles.visible = age >= 0 && t < 0.94;
-      if (!particles.visible) return;
+      if (!particles.visible) {
+        flash.intensity = 0;
+        return;
+      }
       if (!burst) contact.copy(clash);
       else if (!release) source.copy(aim);
       if (release && source.lengthSq() === 0) source.copy(aim);

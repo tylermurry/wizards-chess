@@ -72,3 +72,62 @@ for (const [role, file, loader] of [
 console.log(
   "Court panels, queen collar weights and pawn fittings passed on board and cinematic models",
 );
+
+// Exercise the same message boundary as a browser worker, including transfer
+// of shared interleaved attributes. Compare a mirrored, two-skin Outrider.
+import { MeshStandardMaterial, Scene, Vector3 } from "three";
+import { mounted } from "../docs/production/dawn-export-r01/bundle/dawn.js";
+import { freezeDefender } from "../board/fragments.js";
+import { simulate, prepareDebris } from "../board/fight-bake.js";
+import { release } from "../docs/production/sun-capture-r01/debris.js";
+import { duration } from "../camera.js";
+const { model } = await mounted("dawn-cinematic", null);
+model.position.set(1.5, 0, -2.5);
+model.rotation.y = 0.73;
+model.scale.x *= -1;
+const shell = new MeshStandardMaterial(),
+  marble = new MeshStandardMaterial();
+function prepare() {
+  return prepareDebris(new Scene(), freezeDefender(model, shell), marble, {
+    dir: new Vector3(1, 0, 0),
+    aim: new Vector3(1.4, 0.7, -2.5),
+  });
+}
+const fallback = prepare();
+const previous = globalThis.Worker;
+globalThis.Worker = class {
+  postMessage(message) {
+    const { data, buffers } = simulate(structuredClone(message));
+    this.onmessage({ data: structuredClone(data, { transfer: buffers }) });
+  }
+  terminate() {}
+};
+const worker = prepare();
+globalThis.Worker = previous;
+assert(worker.group && !worker.group.visible);
+assert(!fallback.group);
+for (const t of [release, release + 0.215, duration, release + 0.61]) {
+  worker.seek(t);
+  fallback.seek(t);
+  function sample({ group }) {
+    group.updateMatrixWorld(true);
+    return group.children.map((piece) =>
+      piece.children.map((m) => [
+        m.matrixWorld.elements,
+        m.material === marble,
+        m.geometry.index?.count,
+        Object.entries(m.geometry.attributes).map(([name, a]) => [
+          name,
+          a.count,
+          a.getX(0),
+        ]),
+      ]),
+    );
+  }
+  assert.deepEqual(sample(worker), sample(fallback));
+}
+worker.dispose();
+fallback.dispose();
+console.log(
+  "Mounted fragment transforms and surfaces match synchronous playback",
+);
