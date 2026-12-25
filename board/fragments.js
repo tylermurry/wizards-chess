@@ -25,9 +25,13 @@ export function freezeDefender(actor, finish) {
       statue.add(part);
     }
   });
+  seedFragments(statue);
+  return statue;
+}
+
+export function seedFragments(statue) {
   // Stable impulses across frame rates and mirrored casts.
   let seed = 1931;
   statue.fragmentRandom = () =>
     (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
-  return statue;
 }

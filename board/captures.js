@@ -1,3 +1,4 @@
+import { prepareDebris } from "./fight-bake.js";
 import { dressRig } from "./court.js";
 import { freezeDefender } from "./fragments.js";
 import { ease } from "../duels.js";
@@ -22,7 +23,6 @@ import { pawnRig as kingPawn } from "../docs/production/regent-replay-r02/proof.
 import { regentRig } from "../docs/production/regent-capture-r01/arrival.js";
 import {
   snapshot,
-  bake,
   release,
 } from "../docs/production/sun-capture-r01/debris.js";
 import { smooth, duration } from "../camera.js";
@@ -171,6 +171,10 @@ function createCapture(
     span,
     center,
     release,
+    actors,
+    get frozen() {
+      return frozen;
+    },
     frameCamera: (cam, t, mix) =>
       frameCapture(cam, exchange && target.typeId === "n" ? "n" : type, t, mix),
     reset() {
@@ -233,10 +237,7 @@ function createCapture(
           pawn,
           roles[target.typeId].materials[Number(target.color === "b")],
         );
-        debris = bake(scene, frozen, marble, info);
-        debris.group.name = exchange
-          ? "Defender fragments"
-          : "Sun Guard fragments";
+        debris = prepareDebris(scene, frozen, marble, info);
         return;
       }
       const broken = !study && s >= release;
@@ -260,6 +261,7 @@ function createCapture(
         step(s, t, (t < 0.64 ? -0.23 : 0.18) * (type === "r" ? -1 : 1));
     },
     dispose() {
+      debris?.dispose();
       cracks?.dispose();
       for (const { shadow } of shadows) {
         shadow.removeFromParent();
